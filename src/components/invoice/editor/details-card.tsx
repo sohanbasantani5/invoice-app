@@ -51,6 +51,10 @@ export function DetailsCard({
                 setValue("is_proforma", true, { shouldDirty: true });
                 setValue("doc_type", "tax_invoice", { shouldDirty: true });
                 setValue("template_id", "proforma-corporate", { shouldDirty: true });
+                if (number && number.includes("/")) {
+                  const short = number.split("/").pop()?.replace(/^0+(?=\d)/, "") || number;
+                  setValue("invoice_number", short, { shouldDirty: true });
+                }
               } else {
                 setValue("is_proforma", false, { shouldDirty: true });
                 setValue("doc_type", val as InvoiceFormValues["doc_type"], { shouldDirty: true });
@@ -82,6 +86,11 @@ export function DetailsCard({
         <Field label={isProforma || templateId === "proforma-corporate" ? "Proforma Date" : "Issue date"} htmlFor="issue_date" badge="required">
           <Input id="issue_date" type="date" {...r("issue_date")} />
         </Field>
+        {(isProforma || templateId === "proforma-corporate") && (
+          <Field label="PI No." htmlFor="top-pi-no" badge="optional">
+            <Input id="top-pi-no" className="font-mono" placeholder="PI-26-27/018" {...r("seller_override.pi_number")} />
+          </Field>
+        )}
         <Field
           label="Due date"
           htmlFor="due_date"

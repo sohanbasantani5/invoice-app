@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { useReducedMotion } from "motion/react";
 
 /**
@@ -10,8 +11,10 @@ import { useReducedMotion } from "motion/react";
  */
 export function SmoothScroll({ children }: { children: React.ReactNode }) {
   const reduce = useReducedMotion();
+  const pathname = usePathname();
+  const isEditor = pathname === "/invoices/new" || /^\/invoices\/[^/]+\/edit$/.test(pathname);
   useEffect(() => {
-    if (reduce || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    if (reduce || isEditor || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
     let dead = false;
     let raf = 0;
     let destroy = () => {};
@@ -30,6 +33,6 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
       cancelAnimationFrame(raf);
       destroy();
     };
-  }, [reduce]);
+  }, [reduce, isEditor]);
   return <>{children}</>;
 }
