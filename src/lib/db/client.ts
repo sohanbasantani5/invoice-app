@@ -505,15 +505,29 @@ export function createDbClient(userId?: string) {
       from: (bucket: string) => ({
         upload: async (path: string, fileOrBytes: any, opts?: { upsert?: boolean; contentType?: string }) => {
           try {
-            const blob = await put(`${bucket}/${path}`, fileOrBytes, {
-              access: "public",
-              contentType: opts?.contentType,
-              addRandomSuffix: false,
-              allowOverwrite: true,
-            });
+            let blob;
+            try {
+              blob = await put(`${bucket}/${path}`, fileOrBytes, {
+                access: "private",
+                contentType: opts?.contentType,
+                addRandomSuffix: false,
+                allowOverwrite: true,
+              });
+            } catch (privateErr: any) {
+              if (String(privateErr?.message || "").toLowerCase().includes("public")) {
+                blob = await put(`${bucket}/${path}`, fileOrBytes, {
+                  access: "public",
+                  contentType: opts?.contentType,
+                  addRandomSuffix: false,
+                  allowOverwrite: true,
+                });
+              } else {
+                throw privateErr;
+              }
+            }
             return { data: { path: blob.url, url: blob.url }, error: null };
           } catch (err: any) {
-            return { data: null, error: { message: err.message } };
+            return { data: null, error: { message: err?.message || "Blob upload failed" } };
           }
         },
         createSignedUrl: async (path: string, expiresIn?: number) => {

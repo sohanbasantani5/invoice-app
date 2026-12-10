@@ -68,16 +68,22 @@ export type BrandingUploadResult = { ok: true; path: string; url: string | null 
 /** Authoritative server-side PNG/JPEG upload; the browser never chooses the storage path. */
 export async function uploadBrandingImage(kind: BrandingUploadKind, file: File, previousPath: string | null): Promise<BrandingUploadResult> {
   if (kind !== "logo" && kind !== "signature") return { ok: false, error: "Invalid image type." };
-  if (!(file instanceof File) || file.size > SAFE_IMAGE_MAX_BYTES) return { ok: false, error: "Image must be 1 MB or smaller." };
+  if (!(file instanceof File) || file.size > SAFE_IMAGE_MAX_BYTES) return { ok: false, error: "Image must be 2 MB or smaller." };
   const bytes = new Uint8Array(await file.arrayBuffer());
   const checked = validateSafeImage(file, bytes);
   if (!checked.ok) return checked;
   const { supabase, user } = await getUser();
   if (!user) return { ok: false, error: "Please sign in again." };
-  const ext = checked.type === "image/png" ? "png" : "jpg";
+  const extMap: Record<string, string> = {
+    "image/png": "png",
+    "image/jpeg": "jpg",
+    "image/webp": "webp",
+    "image/svg+xml": "svg",
+  };
+  const ext = extMap[checked.type] ?? "png";
   const path = `${user.id}/${kind}-${Date.now()}.${ext}`;
   const { error } = await supabase.storage.from("branding").upload(path, bytes, { upsert: true, contentType: checked.type });
-  if (error) return { ok: false, error: "Upload failed." };
+  if (error) return { ok: false, error: error.message || "Upload failed." };
   const saved = await saveProfileSection("branding", { [`${kind}_path`]: path });
   if (!saved.ok) {
     await supabase.storage.from("branding").remove([path]);
