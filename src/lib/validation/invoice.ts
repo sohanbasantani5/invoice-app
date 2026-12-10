@@ -58,7 +58,9 @@ export const invoiceFormSchema = z.object({
   seller_override: z
     .object({
       business_name: text(120),
+      company_stamp: text(120),
       signatory_designation: text(80),
+      pi_number: text(40),
     })
     .optional(),
   client_id: z.uuid().nullable().default(null),

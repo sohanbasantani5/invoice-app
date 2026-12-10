@@ -120,6 +120,12 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
     if (ov.signatory_designation && ov.signatory_designation.trim() !== "") {
       merged.signatory_designation = ov.signatory_designation.trim();
     }
+    if (ov.company_stamp && ov.company_stamp.trim() !== "") {
+      merged.company_stamp = ov.company_stamp.trim();
+    }
+    if (ov.pi_number && ov.pi_number.trim() !== "") {
+      merged.pi_number = ov.pi_number.trim();
+    }
     return merged;
   }, [seller, preview.seller_override, preview.template_id]);
 
@@ -361,7 +367,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
     <FormProvider {...form}>
       <div className="lg:grid lg:h-dvh lg:overflow-hidden lg:grid-cols-[45fr_55fr]">
         {/* ── Form column ── */}
-        <div data-lenis-prevent className={cn("min-w-0 lg:overflow-y-auto", view === "preview" && "hidden lg:block")}>
+        <div data-lenis-prevent className={cn("min-w-0 min-h-0 lg:overflow-y-auto", view === "preview" && "hidden lg:block")}>
           <div className="sticky top-0 z-20 border-b border-border bg-bg/95 px-4 py-3 backdrop-blur md:px-6">
             <div className="flex items-center gap-3">
               <Link href={id ? `/invoices/${id}` : "/invoices"} className={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label={id ? "Back to invoice" : "Back to invoices"}>
@@ -474,7 +480,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
         {/* ── Preview column ── */}
         <div
           data-lenis-prevent
-          className={cn("min-w-0 bg-surface-2 lg:overflow-y-auto lg:border-l lg:border-border", view === "edit" && "hidden lg:block")}
+          className={cn("min-w-0 min-h-0 bg-surface-2 lg:overflow-y-auto lg:border-l lg:border-border", view === "edit" && "hidden lg:block")}
         >
           <div className="sticky top-0 z-20 border-b border-border bg-bg/95 px-4 pb-3 backdrop-blur lg:hidden">{viewTabs}</div>
           <div className="px-4 pt-4 pb-32 md:px-8 lg:pt-8 lg:pb-12">

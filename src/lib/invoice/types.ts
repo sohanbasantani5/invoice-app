@@ -20,6 +20,8 @@ export type SellerSnapshot = {
   bank_ifsc?: string | null;
   bank_branch?: string | null;
   signatory_designation?: string | null;
+  company_stamp?: string | null;
+  pi_number?: string | null;
   upi_id?: string | null;
   logo_path?: string | null;
   signature_path?: string | null;

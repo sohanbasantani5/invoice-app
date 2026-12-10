@@ -48,9 +48,10 @@ export function SignatureField({
 
   function onFile(file: File | undefined) {
     if (!file) return;
-    if (!SIGNATURE_TYPES.includes(file.type as (typeof SIGNATURE_TYPES)[number]))
-      return void toast.error("Use a PNG or JPEG image.");
-    if (file.size > SIGNATURE_MAX_BYTES) return void toast.error("Image must be 1 MB or smaller.");
+    const allowed = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
+    if (file.type && !allowed.includes(file.type))
+      return void toast.error("Use a PNG, JPEG, WebP, or SVG image.");
+    if (file.size > 2 * 1024 * 1024) return void toast.error("Image must be 2 MB or smaller.");
     start(async () => {
       try {
         const blob = cleanup ? await removeLightBackground(file) : file;

@@ -191,8 +191,14 @@ export function DetailsCard({
               <Field label="Supplier / Business Name" htmlFor="so-name">
                 <Input id="so-name" placeholder="TOBC ENTERTAINMENT (OPC) PRIVATE LIMITED" {...r("seller_override.business_name")} />
               </Field>
+              <Field label="Company Stamp / Sub-Name" htmlFor="so-stamp">
+                <Input id="so-stamp" placeholder="TOBC ENTERTAINMENT (OPC) PRIVATE LIMITED" {...r("seller_override.company_stamp")} />
+              </Field>
               <Field label="Signatory Designation" htmlFor="so-desig">
                 <Input id="so-desig" placeholder="DIRECTOR" {...r("seller_override.signatory_designation")} />
+              </Field>
+              <Field label="PI No." htmlFor="so-pi">
+                <Input id="so-pi" className="font-mono" placeholder="PI-26-27/018" {...r("seller_override.pi_number")} />
               </Field>
             </div>
           </details>
