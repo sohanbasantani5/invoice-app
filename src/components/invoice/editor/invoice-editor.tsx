@@ -368,9 +368,9 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
 
   return (
     <FormProvider {...form}>
-      <div className="lg:grid lg:h-full lg:flex-1 lg:min-h-0 lg:overflow-hidden lg:grid-cols-[45fr_55fr]">
+      <div className="lg:grid lg:grid-cols-[45fr_55fr] lg:items-start">
         {/* ── Form column ── */}
-        <div data-lenis-prevent className={cn("min-w-0 min-h-0 lg:h-full lg:overflow-y-auto", view === "preview" && "hidden lg:block")}>
+        <div className={cn("min-w-0 pb-12", view === "preview" && "hidden lg:block")}>
           <div className="sticky top-0 z-20 border-b border-border bg-bg/95 px-4 py-3 backdrop-blur md:px-6">
             <div className="flex items-center gap-3">
               <Link href={id ? `/invoices/${id}` : "/invoices"} className={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label={id ? "Back to invoice" : "Back to invoices"}>
@@ -483,7 +483,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
         {/* ── Preview column ── */}
         <div
           data-lenis-prevent
-          className={cn("min-w-0 min-h-0 bg-surface-2 lg:h-full lg:overflow-y-auto lg:border-l lg:border-border", view === "edit" && "hidden lg:block")}
+          className={cn("min-w-0 bg-surface-2 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:border-l lg:border-border", view === "edit" && "hidden lg:block")}
         >
           <div className="sticky top-0 z-20 border-b border-border bg-bg/95 px-4 pb-3 backdrop-blur lg:hidden">{viewTabs}</div>
           <div className="px-4 pt-4 pb-32 md:px-8 lg:pt-8 lg:pb-12">
