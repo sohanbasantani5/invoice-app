@@ -191,43 +191,6 @@ export function DetailsCard({
               <Field label="Supplier / Business Name" htmlFor="so-name">
                 <Input id="so-name" placeholder="TOBC ENTERTAINMENT (OPC) PRIVATE LIMITED" {...r("seller_override.business_name")} />
               </Field>
-              <Field label="Address" htmlFor="so-addr">
-                <Input id="so-addr" placeholder="Street / Building" {...r("seller_override.address_line1")} />
-              </Field>
-              <Field label="City" htmlFor="so-city">
-                <Input id="so-city" placeholder="Mumbai" {...r("seller_override.city")} />
-              </Field>
-              <Field label="State" htmlFor="so-state">
-                <Select id="so-state" {...r("seller_override.state_code")}>
-                  <option value="">Use profile state</option>
-                  {STATES.map((s) => (
-                    <option key={s.code} value={s.code}>
-                      {s.name} ({s.code})
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Contact" htmlFor="so-phone">
-                <Input id="so-phone" placeholder="+91 98XXXXXXXX" {...r("seller_override.phone")} />
-              </Field>
-              <Field label="Email" htmlFor="so-email">
-                <Input id="so-email" type="email" placeholder="accounts@company.com" {...r("seller_override.email")} />
-              </Field>
-              <Field label="PAN" htmlFor="so-pan">
-                <Input id="so-pan" className="font-mono uppercase" maxLength={10} placeholder="AAKCT1234F" {...r("seller_override.pan")} />
-              </Field>
-              <Field label="Bank Name" htmlFor="so-bank">
-                <Input id="so-bank" placeholder="HDFC Bank" {...r("seller_override.bank_name")} />
-              </Field>
-              <Field label="Account No." htmlFor="so-acc">
-                <Input id="so-acc" className="font-mono" placeholder="502000XXXXXXXX" {...r("seller_override.bank_account_number")} />
-              </Field>
-              <Field label="Branch" htmlFor="so-branch">
-                <Input id="so-branch" placeholder="Boisar" {...r("seller_override.bank_branch")} />
-              </Field>
-              <Field label="IFSC" htmlFor="so-ifsc">
-                <Input id="so-ifsc" className="font-mono uppercase" maxLength={11} placeholder="HDFC0001234" {...r("seller_override.bank_ifsc")} />
-              </Field>
               <Field label="Signatory Designation" htmlFor="so-desig">
                 <Input id="so-desig" placeholder="DIRECTOR" {...r("seller_override.signatory_designation")} />
               </Field>

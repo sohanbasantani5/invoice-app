@@ -210,9 +210,15 @@ export function ProformaCorporatePdf({ model: m, assets = {} }: PdfTemplateProps
           </View>
           <View style={{ width: "55%" }}>
             <Text style={{ fontWeight: 700, color: NAVY, marginBottom: mm(1) }}>Notes</Text>
-            {notesList.map((n, i) => (
-              <Text key={i} style={{ marginBottom: mm(0.5), color: "#1E293B" }}>{i + 1}. {n}</Text>
-            ))}
+            {(() => {
+              const raw = (m.notes || m.terms || "").trim();
+              if (raw && /^\s*\d+[.)]/m.test(raw)) {
+                return <Text style={{ color: "#1E293B" }}>{raw}</Text>;
+              }
+              return notesList.map((n, i) => (
+                <Text key={i} style={{ marginBottom: mm(0.5), color: "#1E293B" }}>{i + 1}. {n}</Text>
+              ));
+            })()}
           </View>
         </View>
 
@@ -221,7 +227,7 @@ export function ProformaCorporatePdf({ model: m, assets = {} }: PdfTemplateProps
           <Text style={{ fontWeight: 400, textAlign: "center" }}>For {c.supplier.name}</Text>
           <View style={{ alignItems: "center", marginVertical: mm(2), minHeight: 44, justifyContent: "center" }}>
             {assets.signatureUrl && (
-              <Image src={assets.signatureUrl} style={{ maxHeight: 56, maxWidth: mm(40), objectFit: "contain" }} />
+              <Image src={assets.signatureUrl} style={{ maxHeight: 64, maxWidth: mm(40), objectFit: "contain" }} />
             )}
           </View>
           <Text style={{ fontSize: 7.5, fontWeight: 700, letterSpacing: 0.6, textAlign: "center" }}>

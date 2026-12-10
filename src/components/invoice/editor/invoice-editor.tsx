@@ -112,10 +112,13 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
     const ov = preview.seller_override;
     if (!ov || preview.template_id !== "proforma-corporate") return seller;
     const merged: SellerSnapshot = { ...seller };
-    for (const [k, v] of Object.entries(ov)) {
-      if (typeof v === "string" && v.trim() !== "") {
-        (merged as Record<string, unknown>)[k] = v.trim();
-      }
+    if (ov.business_name && ov.business_name.trim() !== "") {
+      const cleanName = ov.business_name.trim().replace(/^For\s+/i, "");
+      merged.business_name = cleanName;
+      merged.legal_name = cleanName;
+    }
+    if (ov.signatory_designation && ov.signatory_designation.trim() !== "") {
+      merged.signatory_designation = ov.signatory_designation.trim();
     }
     return merged;
   }, [seller, preview.seller_override, preview.template_id]);

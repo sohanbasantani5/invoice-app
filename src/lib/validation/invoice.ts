@@ -58,16 +58,6 @@ export const invoiceFormSchema = z.object({
   seller_override: z
     .object({
       business_name: text(120),
-      address_line1: text(120),
-      city: text(80),
-      state_code: text(10),
-      phone: text(30),
-      email: text(120),
-      pan: text(20),
-      bank_name: text(120),
-      bank_account_number: text(40),
-      bank_branch: text(120),
-      bank_ifsc: text(20),
       signatory_designation: text(80),
     })
     .optional(),

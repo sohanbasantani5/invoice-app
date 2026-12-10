@@ -509,6 +509,7 @@ export function createDbClient(userId?: string) {
               access: "public",
               contentType: opts?.contentType,
               addRandomSuffix: false,
+              allowOverwrite: true,
             });
             return { data: { path: blob.url, url: blob.url }, error: null };
           } catch (err: any) {

@@ -247,15 +247,24 @@ export function ProformaCorporatePaper({ model: m, assets = {}, highlight }: Tem
         </div>
         <div>
           <div style={{ fontWeight: 700, color: NAVY, marginBottom: "1.2mm" }}>Notes</div>
-          {notesList.length > 0 && (
-            <div style={{ color: "#1E293B" }}>
-              {notesList.map((n, idx) => (
-                <div key={idx} style={{ marginBottom: "0.5mm" }}>
-                  {idx + 1}. {n}
+          {(() => {
+            const raw = (m.notes || m.terms || "").trim();
+            if (raw && /^\s*\d+[.)]/m.test(raw)) {
+              return <div style={{ color: "#1E293B", whiteSpace: "pre-line" }}>{raw}</div>;
+            }
+            if (notesList.length > 0) {
+              return (
+                <div style={{ color: "#1E293B" }}>
+                  {notesList.map((n, idx) => (
+                    <div key={idx} style={{ marginBottom: "0.5mm" }}>
+                      {idx + 1}. {n}
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          )}
+              );
+            }
+            return null;
+          })()}
         </div>
       </div>
 
@@ -265,7 +274,7 @@ export function ProformaCorporatePaper({ model: m, assets = {}, highlight }: Tem
         <div style={{ margin: "2mm 0", minHeight: "44px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
           {assets.signatureUrl && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={assets.signatureUrl} alt="Authorised Signatory" style={{ maxHeight: "56px", maxWidth: "40mm", objectFit: "contain" }} />
+            <img src={assets.signatureUrl} alt="Authorised Signatory" style={{ maxHeight: "64px", maxWidth: "40mm", objectFit: "contain" }} />
           )}
         </div>
         <div style={{ fontSize: "7.5pt", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#0F172A" }}>
