@@ -104,10 +104,10 @@ export function ProformaCorporatePdf({ model: m, assets = {} }: PdfTemplateProps
             {/* PROFORMA / INVOICE DETAILS */}
             <View style={{ flex: 1, padding: mm(3.2) }}>
               {c.details.map((d) => (
-                <View key={d.label} style={[row, { justifyContent: "space-between", marginBottom: mm(0.8) }]}>
-                  <Text style={{ color: MUTED, paddingRight: mm(2) }}>{d.label}</Text>
-                  <Text style={{ fontWeight: 600, textAlign: "right", flexShrink: 1 }}>{d.value}</Text>
-                </View>
+                <Text key={d.label} style={{ marginBottom: mm(0.8), textAlign: "left" }}>
+                  <Text style={{ color: MUTED }}>{d.label} </Text>
+                  <Text style={{ fontWeight: 600 }}>{d.value}</Text>
+                </Text>
               ))}
             </View>
           </View>
@@ -140,34 +140,46 @@ export function ProformaCorporatePdf({ model: m, assets = {} }: PdfTemplateProps
 
           {c.taxRows.map((t) => (
             <View key={t.label} style={[row, { borderBottomWidth: 1, borderColor: BORDER_COLOR }]}>
-              <Text style={{ flex: 1, padding: mm(2), textAlign: "right", borderRightWidth: 1, borderColor: BORDER_COLOR, color: "#1E293B" }}>{t.label}</Text>
+              <Text style={{ width: mm(8), padding: mm(2), borderRightWidth: 1, borderColor: BORDER_COLOR }} />
+              <Text style={{ flex: 1, padding: mm(2), textAlign: "left", borderRightWidth: 1, borderColor: BORDER_COLOR, color: "#1E293B" }}>{t.label}</Text>
+              <Text style={{ width: mm(20), padding: mm(2), borderRightWidth: 1, borderColor: BORDER_COLOR }} />
+              <Text style={{ width: mm(28), padding: mm(2), borderRightWidth: 1, borderColor: BORDER_COLOR }} />
+              <Text style={{ width: mm(14), padding: mm(2), borderRightWidth: 1, borderColor: BORDER_COLOR }} />
               <Text style={{ width: mm(24), padding: mm(2), textAlign: "right", fontWeight: 600 }}>{t.value}</Text>
             </View>
           ))}
 
           <View style={[row, { backgroundColor: ICE }]}>
-            <Text style={{ flex: 1, padding: mm(2.5), textAlign: "right", fontWeight: 700, fontSize: 9, borderRightWidth: 1, borderColor: BORDER_COLOR }}>{c.totalLabel}</Text>
+            <Text style={{ width: mm(8), padding: mm(2.5), borderRightWidth: 1, borderColor: BORDER_COLOR }} />
+            <Text style={{ flex: 1, padding: mm(2.5), textAlign: "left", fontWeight: 700, fontSize: 9, borderRightWidth: 1, borderColor: BORDER_COLOR }}>{c.totalLabel}</Text>
+            <Text style={{ width: mm(20), padding: mm(2.5), borderRightWidth: 1, borderColor: BORDER_COLOR }} />
+            <Text style={{ width: mm(28), padding: mm(2.5), borderRightWidth: 1, borderColor: BORDER_COLOR }} />
+            <Text style={{ width: mm(14), padding: mm(2.5), borderRightWidth: 1, borderColor: BORDER_COLOR }} />
             <Text style={{ width: mm(24), padding: mm(2.5), textAlign: "right", fontWeight: 700, fontSize: 9 }}>{c.totalValue}</Text>
           </View>
 
           {c.settlementRows.map((s) => (
             <View key={s.label} style={[row, { borderTopWidth: 1, borderColor: BORDER_COLOR }]}>
-              <Text style={{ flex: 1, padding: mm(1.8), textAlign: "right", color: MUTED, borderRightWidth: 1, borderColor: BORDER_COLOR }}>{s.label}</Text>
+              <Text style={{ width: mm(8), padding: mm(1.8), borderRightWidth: 1, borderColor: BORDER_COLOR }} />
+              <Text style={{ flex: 1, padding: mm(1.8), textAlign: "left", color: MUTED, borderRightWidth: 1, borderColor: BORDER_COLOR }}>{s.label}</Text>
+              <Text style={{ width: mm(20), padding: mm(1.8), borderRightWidth: 1, borderColor: BORDER_COLOR }} />
+              <Text style={{ width: mm(28), padding: mm(1.8), borderRightWidth: 1, borderColor: BORDER_COLOR }} />
+              <Text style={{ width: mm(14), padding: mm(1.8), borderRightWidth: 1, borderColor: BORDER_COLOR }} />
               <Text style={{ width: mm(24), padding: mm(1.8), textAlign: "right", fontWeight: 600 }}>{s.value}</Text>
             </View>
           ))}
         </View>
 
         {/* Section 3: Amount in Words (Unbordered) */}
-        <View style={{ marginBottom: mm(6) }}>
+        <View style={{ marginBottom: mm(6), paddingLeft: 20 }}>
           <Text>
             <Text style={{ color: MUTED }}>Amount in words: </Text>
-            <Text style={{ fontWeight: 700 }}>{c.amountInWords}</Text>
+            <Text style={{ fontWeight: 500 }}>{c.amountInWords}</Text>
           </Text>
           {c.taxInWords && (
             <Text style={{ marginTop: mm(0.8) }}>
               <Text style={{ color: MUTED }}>Tax amount in words: </Text>
-              <Text style={{ fontWeight: 700 }}>{c.taxInWords}</Text>
+              <Text style={{ fontWeight: 500 }}>{c.taxInWords}</Text>
             </Text>
           )}
         </View>
@@ -205,17 +217,17 @@ export function ProformaCorporatePdf({ model: m, assets = {} }: PdfTemplateProps
         </View>
 
         {/* Section 5: Right-Aligned Signatory Block */}
-        <View style={{ alignItems: "flex-end", marginTop: "auto", paddingTop: mm(4) }} wrap={false}>
-          <Text style={{ fontWeight: 700 }}>For {c.supplier.name}</Text>
-          <View style={{ alignItems: "flex-end", marginVertical: mm(3), minHeight: mm(12), justifyContent: "center" }}>
+        <View style={{ width: 260, alignSelf: "flex-end", alignItems: "center", marginRight: 16, marginTop: "auto", paddingTop: mm(4) }} wrap={false}>
+          <Text style={{ fontWeight: 700, textAlign: "center" }}>For {c.supplier.name}</Text>
+          <View style={{ alignItems: "center", marginVertical: mm(3), minHeight: mm(12), justifyContent: "center" }}>
             {assets.signatureUrl && (
               <Image src={assets.signatureUrl} style={{ maxHeight: mm(14), maxWidth: mm(40), objectFit: "contain" }} />
             )}
           </View>
           {c.signatoryDesignation && (
-            <Text style={{ fontSize: 7.5, fontWeight: 700, letterSpacing: 0.6 }}>{c.signatoryDesignation.toUpperCase()}</Text>
+            <Text style={{ fontSize: 7.5, fontWeight: 700, letterSpacing: 0.6, textAlign: "center" }}>{c.signatoryDesignation.toUpperCase()}</Text>
           )}
-          <Text style={{ fontWeight: 600, color: MUTED }}>Authorised Signatory</Text>
+          <Text style={{ fontWeight: 600, color: MUTED, textAlign: "center" }}>Authorised Signatory</Text>
         </View>
 
         {/* Bottom Centered Muted Footer */}
