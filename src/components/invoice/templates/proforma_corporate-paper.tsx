@@ -213,12 +213,12 @@ export function ProformaCorporatePaper({ model: m, assets = {}, highlight }: Tem
         <div style={{ marginBottom: "6mm", paddingLeft: "20px" }}>
           <div>
             <span style={{ color: MUTED }}>Amount in words: </span>
-            <span style={{ fontWeight: 500 }}>{c.amountInWords}</span>
+            <span style={{ fontWeight: 400 }}>{c.amountInWords}</span>
           </div>
           {c.taxInWords && (
             <div style={{ marginTop: "0.8mm" }}>
               <span style={{ color: MUTED }}>Tax amount in words: </span>
-              <span style={{ fontWeight: 500 }}>{c.taxInWords}</span>
+              <span style={{ fontWeight: 400 }}>{c.taxInWords}</span>
             </div>
           )}
         </div>
@@ -258,12 +258,12 @@ export function ProformaCorporatePaper({ model: m, assets = {}, highlight }: Tem
       </div>
 
       {/* Section 5: Right-Aligned Signatory Block */}
-      <div style={{ width: "260px", textAlign: "center", marginLeft: "auto", marginRight: "16px", marginTop: "auto", paddingTop: "4mm", breakInside: "avoid" }}>
-        <div style={{ fontWeight: 700, color: "#0F172A" }}>For {c.supplier.name}</div>
+      <div style={{ width: "280px", textAlign: "center", marginLeft: "auto", marginRight: "16px", marginTop: "auto", paddingTop: "4mm", breakInside: "avoid" }}>
+        <div style={{ fontWeight: 400, color: "#0F172A" }}>For {c.supplier.name}</div>
         <div style={{ margin: "3mm 0", minHeight: "12mm", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
           {assets.signatureUrl && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={assets.signatureUrl} alt="Authorised Signatory" style={{ maxHeight: "14mm", maxWidth: "40mm", objectFit: "contain" }} />
+            <img src={assets.signatureUrl} alt="Authorised Signatory" style={{ maxHeight: "56px", maxWidth: "40mm", objectFit: "contain" }} />
           )}
         </div>
         {c.signatoryDesignation && (

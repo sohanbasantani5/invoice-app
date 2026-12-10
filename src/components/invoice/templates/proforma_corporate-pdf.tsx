@@ -174,12 +174,12 @@ export function ProformaCorporatePdf({ model: m, assets = {} }: PdfTemplateProps
         <View style={{ marginBottom: mm(6), paddingLeft: 20 }}>
           <Text>
             <Text style={{ color: MUTED }}>Amount in words: </Text>
-            <Text style={{ fontWeight: 500 }}>{c.amountInWords}</Text>
+            <Text style={{ fontWeight: 400 }}>{c.amountInWords}</Text>
           </Text>
           {c.taxInWords && (
             <Text style={{ marginTop: mm(0.8) }}>
               <Text style={{ color: MUTED }}>Tax amount in words: </Text>
-              <Text style={{ fontWeight: 500 }}>{c.taxInWords}</Text>
+              <Text style={{ fontWeight: 400 }}>{c.taxInWords}</Text>
             </Text>
           )}
         </View>
@@ -217,11 +217,11 @@ export function ProformaCorporatePdf({ model: m, assets = {} }: PdfTemplateProps
         </View>
 
         {/* Section 5: Right-Aligned Signatory Block */}
-        <View style={{ width: 260, alignSelf: "flex-end", alignItems: "center", marginRight: 16, marginTop: "auto", paddingTop: mm(4) }} wrap={false}>
-          <Text style={{ fontWeight: 700, textAlign: "center" }}>For {c.supplier.name}</Text>
+        <View style={{ width: 280, alignSelf: "flex-end", alignItems: "center", marginRight: 16, marginTop: "auto", paddingTop: mm(4) }} wrap={false}>
+          <Text style={{ fontWeight: 400, textAlign: "center" }}>For {c.supplier.name}</Text>
           <View style={{ alignItems: "center", marginVertical: mm(3), minHeight: mm(12), justifyContent: "center" }}>
             {assets.signatureUrl && (
-              <Image src={assets.signatureUrl} style={{ maxHeight: mm(14), maxWidth: mm(40), objectFit: "contain" }} />
+              <Image src={assets.signatureUrl} style={{ maxHeight: 56, maxWidth: mm(40), objectFit: "contain" }} />
             )}
           </View>
           {c.signatoryDesignation && (
