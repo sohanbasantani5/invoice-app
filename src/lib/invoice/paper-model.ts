@@ -207,7 +207,7 @@ export function buildPaperModel(doc: InvoiceDocument, calc: CalcResult): PaperMo
   const upiText = doc.show_upi_qr && doc.status !== "paid" && doc.status !== "cancelled" ? upiLink(doc, balanceDue) : null;
 
   const sellerName = s.business_name || s.legal_name || "Your business name";
-  const isProforma = Boolean(doc.is_proforma);
+  const isProforma = Boolean(doc.is_proforma || doc.template_id === "proforma-corporate");
   const corpTitle = isProforma ? "PROFORMA INVOICE" : doc.doc_type === "tax_invoice" ? "TAX INVOICE" : "INVOICE";
   const corpDetails: { label: string; value: string }[] = [
     { label: isProforma ? "Proforma Date:" : "Invoice Date:", value: formatDate(doc.issue_date) || "—" },

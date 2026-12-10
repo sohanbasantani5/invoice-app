@@ -538,7 +538,7 @@ export function createDbClient(userId?: string) {
             const { list } = await import("@vercel/blob");
             const found = await list({ prefix: `${bucket}/${path}` });
             if (found.blobs.length > 0) {
-              return { data: { signedUrl: found.blobs[0].url }, error: null };
+              return { data: { signedUrl: `/api/branding?url=${encodeURIComponent(found.blobs[0].url)}` }, error: null };
             }
           } catch {}
           return { data: { signedUrl: path }, error: null };
