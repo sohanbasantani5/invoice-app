@@ -2,7 +2,7 @@
 // shared by validation, the save action, the preview registry and the PDF registry.
 // It has no React / PDF imports so it is safe to use on the server.
 
-export const TEMPLATE_IDS = ["default", "rose", "studio", "creative", "bakery", "pink_modern", "elegant", "lime", "dynamic"] as const;
+export const TEMPLATE_IDS = ["default", "rose", "studio", "creative", "bakery", "pink_modern", "elegant", "lime", "dynamic", "proforma-corporate"] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 export const DEFAULT_TEMPLATE_ID: TemplateId = "default";
 

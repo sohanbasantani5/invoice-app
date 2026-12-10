@@ -206,7 +206,7 @@ export function LoginForm({
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4" noValidate>
+      <form onSubmit={handleSubmit} method="post" className="mt-6 flex flex-col gap-4" noValidate>
         <Field label="Email" htmlFor="email">
           <Input
             id="email"

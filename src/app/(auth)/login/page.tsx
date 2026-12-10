@@ -14,9 +14,11 @@ export default async function LoginPage({ searchParams }: PageProps) {
   const rawNext = sp.next;
   const next = typeof rawNext === "string" && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/dashboard";
   const error = typeof sp.error === "string" ? sp.error.slice(0, 200) : undefined;
-  const message = sp.migrated === "1"
-    ? "We've upgraded our sign-in system. Please sign in with your email and password to continue."
-    : undefined;
+  const message = sp.reset === "1"
+    ? "Password updated — please sign in."
+    : sp.migrated === "1"
+      ? "We've upgraded our sign-in system. Please sign in with your email and password to continue."
+      : undefined;
 
   const enableGoogle = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 

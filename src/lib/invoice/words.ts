@@ -69,3 +69,14 @@ export function amountInWords(paise: number, currency = "INR"): string {
   const minorText = minor ? ` and ${below100(minor)} ${c.minor}` : "";
   return `${c.major} ${minus}${words(major)}${minorText} Only`;
 }
+
+/** 4720000 → "INR Forty Seven Thousand Two Hundred Only" */
+export function inrWords(paise: number): string {
+  const abs = Math.abs(Math.round(paise));
+  const major = Math.floor(abs / 100);
+  const minor = abs % 100;
+  const minus = paise < 0 ? "Minus " : "";
+  const majorText = indianWords(major).replace(/-/g, " ");
+  const minorText = minor ? ` and ${below100(minor).replace(/-/g, " ")} Paise` : "";
+  return `INR ${minus}${majorText}${minorText} Only`;
+}

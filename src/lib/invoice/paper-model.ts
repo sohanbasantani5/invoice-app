@@ -4,10 +4,11 @@
 import type { CalcResult } from "./calc";
 import type { InvoiceDocument } from "./types";
 import { DOC_TITLES, footerLine } from "./doc-type";
-import { amountInWords } from "./words";
+import { amountInWords, inrWords } from "./words";
 import { ACCENTS } from "./template-tokens";
 import { buildSignatureState, type SignatureState } from "./signature";
-import { stateLabel } from "@/lib/india/states";
+import { extractPanFromGstin } from "@/lib/india/gstin";
+import { stateLabel, stateName } from "@/lib/india/states";
 import { formatDate, formatMoney } from "@/lib/format";
 
 export type PaperParty = { label: string; name: string; lines: string[]; codes: string[] };
@@ -24,6 +25,46 @@ export type PaperRow = {
   amount: string;
 };
 export type TotalRow = { label: string; value: string; strong?: boolean; accent?: boolean; rule?: boolean };
+
+export type ProformaCorporateData = {
+  isProforma: boolean;
+  title: string;
+  subtitle: string | null;
+  supplier: {
+    name: string;
+    addressLines: string[];
+    stateName: string | null;
+    stateCode: string | null;
+    contact: string | null;
+    email: string | null;
+    pan: string | null;
+    gstin: string | null;
+  };
+  billTo: {
+    name: string;
+    addressLines: string[];
+    gstin: string | null;
+    pan: string | null;
+    stateName: string | null;
+    stateCode: string | null;
+  };
+  detailsLabel: string;
+  details: { label: string; value: string }[];
+  taxRows: { label: string; value: string }[];
+  totalLabel: string;
+  totalValue: string;
+  settlementRows: { label: string; value: string }[];
+  amountInWords: string;
+  taxInWords: string | null;
+  bank: {
+    name: string | null;
+    accountNumber: string | null;
+    branch: string | null;
+    ifsc: string | null;
+  };
+  signatoryDesignation: string | null;
+  footerCaption: string;
+};
 
 export type PaperModel = {
   accent: string;
@@ -47,6 +88,7 @@ export type PaperModel = {
   signature: SignatureState;
   footer: string;
   template_id: string;
+  corporate?: ProformaCorporateData;
 };
 
 const join = (parts: (string | null | undefined)[], sep = ", ") =>
@@ -165,6 +207,89 @@ export function buildPaperModel(doc: InvoiceDocument, calc: CalcResult): PaperMo
   const upiText = doc.show_upi_qr && doc.status !== "paid" && doc.status !== "cancelled" ? upiLink(doc, balanceDue) : null;
 
   const sellerName = s.business_name || s.legal_name || "Your business name";
+  const isProforma = Boolean(doc.is_proforma);
+  const corpTitle = isProforma ? "PROFORMA INVOICE" : doc.doc_type === "tax_invoice" ? "TAX INVOICE" : "INVOICE";
+  const corpDetails: { label: string; value: string }[] = [
+    { label: isProforma ? "Proforma Date:" : "Invoice Date:", value: formatDate(doc.issue_date) || "—" },
+  ];
+  if (doc.reference) corpDetails.push({ label: "Reference Tax Invoice No.:", value: doc.reference });
+  if (doc.reference_date) corpDetails.push({ label: "Reference Date:", value: formatDate(doc.reference_date) || "—" });
+  corpDetails.push({ label: isProforma ? "PI No.:" : "Invoice No.:", value: doc.invoice_number || "—" });
+  if (!isProforma && doc.due_date) {
+    corpDetails.push({ label: "Due Date:", value: formatDate(doc.due_date) || "—" });
+  }
+
+  const corpTaxRows: { label: string; value: string }[] = [];
+  for (const t of calc.byRate) {
+    if (calc.intraState) {
+      corpTaxRows.push({ label: `CGST @ ${t.rate / 2}%`, value: plain(t.cgst) });
+      corpTaxRows.push({ label: `SGST @ ${t.rate / 2}%`, value: plain(t.sgst) });
+    } else {
+      corpTaxRows.push({ label: `IGST @ ${t.rate}%`, value: plain(t.igst) });
+    }
+  }
+
+  const corpSettlementRows: { label: string; value: string }[] = [];
+  if (!isProforma && (amountPaid > 0 || tdsDeducted > 0)) {
+    if (tdsDeducted > 0) {
+      const pct = doc.tds_rate > 0 ? ` (${Number(doc.tds_rate)}%)` : "";
+      corpSettlementRows.push({ label: `TDS Deducted${pct}`, value: plain(tdsDeducted) });
+    }
+    if (amountPaid > 0) corpSettlementRows.push({ label: "Amount Paid", value: plain(amountPaid) });
+    corpSettlementRows.push({ label: "Balance Due", value: plain(balanceDue) });
+  }
+
+  const totalTaxPaise = calc.byRate.reduce((sum, t) => sum + t.cgst + t.sgst + t.igst, 0);
+  const corporate: ProformaCorporateData = {
+    isProforma,
+    title: corpTitle,
+    subtitle: isProforma ? "For payment processing only - not a Tax Invoice" : null,
+    supplier: {
+      name: (s.legal_name || s.business_name || "Your business name").toUpperCase(),
+      addressLines: [
+        s.address_line1,
+        s.address_line2,
+        join([s.city, s.pincode], " "),
+        s.state_code ? `${stateName(s.state_code) ?? ""}, India`.replace(/^, /, "") : "India",
+      ].filter((x): x is string => Boolean(x && x.trim())),
+      stateName: stateName(s.state_code) ?? null,
+      stateCode: s.state_code || null,
+      contact: s.phone || null,
+      email: s.email || null,
+      pan: s.pan || extractPanFromGstin(s.gstin) || null,
+      gstin: s.gstin || null,
+    },
+    billTo: {
+      name: (b.name || "Client name").toUpperCase(),
+      addressLines: [
+        b.address_line1,
+        b.address_line2,
+        join([b.city, b.pincode], " "),
+        b.state_code ? `${stateName(b.state_code) ?? ""}, ${b.country || "India"}`.replace(/^, /, "") : b.country || null,
+      ].filter((x): x is string => Boolean(x && x.trim())),
+      gstin: b.gstin || null,
+      pan: b.pan || extractPanFromGstin(b.gstin) || null,
+      stateName: stateName(b.state_code) ?? null,
+      stateCode: b.state_code || null,
+    },
+    detailsLabel: isProforma ? "PROFORMA DETAILS" : "INVOICE DETAILS",
+    details: corpDetails,
+    taxRows: corpTaxRows,
+    totalLabel: isProforma ? "Total Proforma Amount" : "Total Invoice Amount",
+    totalValue: plain(calc.total),
+    settlementRows: corpSettlementRows,
+    amountInWords: doc.currency === "INR" ? inrWords(calc.total) : amountInWords(calc.total, doc.currency),
+    taxInWords: totalTaxPaise > 0 ? (doc.currency === "INR" ? inrWords(totalTaxPaise) : amountInWords(totalTaxPaise, doc.currency)) : null,
+    bank: {
+      name: doc.show_bank ? s.bank_name || null : null,
+      accountNumber: doc.show_bank ? s.bank_account_number || null : null,
+      branch: doc.show_bank ? s.bank_branch || null : null,
+      ifsc: doc.show_bank ? s.bank_ifsc || null : null,
+    },
+    signatoryDesignation: s.signatory_designation || null,
+    footerCaption: isProforma ? "Computer-generated Proforma Invoice" : "Computer-generated Invoice",
+  };
+
   return {
     accent: accent.hex,
     accentSoft: accent.soft,
@@ -196,5 +321,6 @@ export function buildPaperModel(doc: InvoiceDocument, calc: CalcResult): PaperMo
     signature: buildSignatureState(doc.show_signature, sellerName),
     footer: footerLine(doc.doc_type, s.gst_status),
     template_id: doc.template_id || "default",
+    corporate,
   };
 }

@@ -38,6 +38,8 @@ export function sellerFromProfile(p: Partial<ProfileRow> | null): SellerSnapshot
     bank_account_name: p?.bank_account_name ?? null,
     bank_account_number: p?.bank_account_number ?? null,
     bank_ifsc: p?.bank_ifsc ?? null,
+    bank_branch: p?.bank_branch ?? null,
+    signatory_designation: p?.signatory_designation ?? null,
     upi_id: p?.upi_id ?? null,
     logo_path: p?.logo_path ?? null,
     signature_path: p?.signature_path ?? null,

@@ -110,8 +110,24 @@ export function DetailsCard({
           </Select>
         </Field>
         <Field label="PO / reference no." htmlFor="reference" badge="optional">
-          <Input id="reference" placeholder="PO-2291" {...r("reference")} />
+          <Input id="reference" placeholder="PO-2291 or 26-27/018" {...r("reference")} />
         </Field>
+        <Field label="Reference date" htmlFor="reference_date" badge="optional">
+          <Input id="reference_date" type="date" {...r("reference_date")} />
+        </Field>
+        <div className="sm:col-span-2">
+          <Switch
+            label="Proforma Invoice"
+            description="For payment processing only — not a Tax Invoice; excluded from overdue reminders."
+            {...r("is_proforma", {
+              onChange: (e) => {
+                if (e.target.checked) {
+                  setValue("template_id", "proforma-corporate", { shouldDirty: true });
+                }
+              },
+            })}
+          />
+        </div>
         {taxInvoice && (
           <div className="sm:col-span-2">
             <Switch label="Tax payable on reverse charge" description="Usually No for freelancers." {...r("reverse_charge")} />

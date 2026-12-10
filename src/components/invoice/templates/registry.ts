@@ -36,6 +36,8 @@ import { LimePaper } from "./lime-paper";
 import { LimePdf } from "./lime-pdf";
 import { DynamicPaper } from "./dynamic-paper";
 import { DynamicPdf } from "./dynamic-pdf";
+import { ProformaCorporatePaper } from "./proforma_corporate-paper";
+import { ProformaCorporatePdf } from "./proforma_corporate-pdf";
 
 export const TEMPLATES: TemplateDef[] = [
   { id: "default", name: "Classic", preview: DefaultPaper, pdf: DefaultPdf },
@@ -47,6 +49,7 @@ export const TEMPLATES: TemplateDef[] = [
   { id: "elegant", name: "Elegant Classic", preview: ElegantPaper, pdf: ElegantPdf },
   { id: "lime", name: "Editorial Lime", preview: LimePaper, pdf: LimePdf },
   { id: "dynamic", name: "Dynamic Bold", preview: DynamicPaper, pdf: DynamicPdf },
+  { id: "proforma-corporate", name: "Proforma Corporate", preview: ProformaCorporatePaper, pdf: ProformaCorporatePdf },
 ];
 
 export function getTemplate(id: string): TemplateDef {

@@ -78,6 +78,27 @@ export const auth = betterAuth({
     }),
   ],
   trustedOrigins: [baseUrl, "http://localhost:3000"],
+  databaseHooks: {
+    account: {
+      create: {
+        before: async (account) => {
+          if (account.providerId === "credential" && account.userId && account.password) {
+            const existing = await pool.query(
+              `select id from public."account" where "userId" = $1 and "providerId" = 'credential' limit 1`,
+              [account.userId]
+            );
+            if (existing.rows.length > 0) {
+              await pool.query(
+                `update public."account" set "password" = $1, "updatedAt" = now() where id = $2`,
+                [account.password, existing.rows[0].id]
+              );
+              return false;
+            }
+          }
+        },
+      },
+    },
+  },
   session: {
     cookieCache: { enabled: true, maxAge: 60 },
   },

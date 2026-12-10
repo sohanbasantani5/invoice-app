@@ -54,6 +54,8 @@ export const paymentsSchema = z.object({
   bank_account_name: optText(120),
   bank_account_number: optCode(34),
   bank_ifsc: optCode(11),
+  bank_branch: z.string().trim().max(120).optional().or(z.literal("")),
+  signatory_designation: z.string().trim().max(80).optional().or(z.literal("")),
   upi_id: optText(256),
 });
 

@@ -65,6 +65,7 @@ export async function GET(request: Request) {
       join public.clients c on c.id = i.client_id and c.user_id = i.user_id
       join public.profiles p on p.user_id = i.user_id
       where i.status in ('sent', 'partially_paid')
+        and coalesce(i.is_proforma, false) = false
         and i.auto_remind = true
         and i.due_date < (now() at time zone 'Asia/Kolkata')::date
         and i.currency = 'INR'
@@ -108,6 +109,7 @@ export async function GET(request: Request) {
       from public.invoices i
       join public.clients c on c.id = i.client_id and c.user_id = i.user_id
       where i.status in ('sent', 'partially_paid')
+        and coalesce(i.is_proforma, false) = false
         and i.auto_remind = true
         and i.due_date < (now() at time zone 'Asia/Kolkata')::date
         and i.currency = 'INR'

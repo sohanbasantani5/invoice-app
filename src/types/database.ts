@@ -37,6 +37,8 @@ export type ProfileRow = {
   bank_account_name: string | null;
   bank_account_number: string | null;
   bank_ifsc: string | null;
+  bank_branch?: string | null;
+  signatory_designation?: string | null;
   upi_id: string | null;
   invoice_prefix: string;
   default_due_days: number;
@@ -95,6 +97,8 @@ export type InvoiceRow = {
   user_id: string;
   client_id: string | null;
   doc_type: DocType;
+  is_proforma?: boolean;
+  reference_date?: string | null;
   invoice_number: string;
   financial_year: string;
   sequence: number | null;

@@ -53,6 +53,8 @@ export const invoiceFormSchema = z.object({
   reverse_charge: z.boolean().default(false),
   currency: z.enum(["INR", "USD", "EUR", "GBP"]).default("INR"),
   reference: text(60),
+  reference_date: z.iso.date().nullable().optional().or(z.literal("")),
+  is_proforma: z.boolean().default(false),
   client_id: z.uuid().nullable().default(null),
   save_client: z.boolean().default(true),
   buyer: buyerSchema,

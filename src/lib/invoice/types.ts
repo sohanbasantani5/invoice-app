@@ -18,6 +18,8 @@ export type SellerSnapshot = {
   bank_account_name?: string | null;
   bank_account_number?: string | null;
   bank_ifsc?: string | null;
+  bank_branch?: string | null;
+  signatory_designation?: string | null;
   upi_id?: string | null;
   logo_path?: string | null;
   signature_path?: string | null;
@@ -67,6 +69,7 @@ export type InvoiceLine = {
 export type InvoiceDocument = {
   id?: string;
   doc_type: DocType;
+  is_proforma?: boolean;
   status: InvoiceStatus;
   invoice_number: string;
   issue_date: string;
@@ -75,6 +78,7 @@ export type InvoiceDocument = {
   reverse_charge: boolean;
   currency: string;
   reference?: string | null;
+  reference_date?: string | null;
   seller: SellerSnapshot;
   buyer: BuyerSnapshot;
   ship_to?: ShipTo | null;

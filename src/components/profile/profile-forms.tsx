@@ -220,6 +220,8 @@ export function PaymentsForm({ profile, ...actions }: { profile: Partial<Profile
     bank_account_name: profile?.bank_account_name ?? "",
     bank_account_number: profile?.bank_account_number ?? "",
     bank_ifsc: profile?.bank_ifsc ?? "",
+    bank_branch: profile?.bank_branch ?? "",
+    signatory_designation: profile?.signatory_designation ?? "",
     upi_id: profile?.upi_id ?? "",
   }, actions);
   const r = form.register;
@@ -240,6 +242,12 @@ export function PaymentsForm({ profile, ...actions }: { profile: Partial<Profile
         </Field>
         <Field label="IFSC" htmlFor="bank_ifsc" badge="optional" warning={warn(form, "bank_ifsc", ifscWarning)} error={err(form, "bank_ifsc")}>
           <Input id="bank_ifsc" className="font-mono uppercase" placeholder="HDFC0001234" maxLength={11} {...r("bank_ifsc")} />
+        </Field>
+        <Field label="Bank branch" htmlFor="bank_branch" badge="optional" error={err(form, "bank_branch")}>
+          <Input id="bank_branch" placeholder="Boisar" {...r("bank_branch")} />
+        </Field>
+        <Field label="Signatory designation" htmlFor="signatory_designation" badge="optional" helper="Shown above Authorised Signatory on Proforma Corporate." error={err(form, "signatory_designation")}>
+          <Input id="signatory_designation" placeholder="DIRECTOR" {...r("signatory_designation")} />
         </Field>
       </div>
       <Actions pending={pending} actions={actions} dirty={form.formState.isDirty} />
