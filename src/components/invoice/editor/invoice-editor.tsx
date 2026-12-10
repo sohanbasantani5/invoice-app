@@ -129,6 +129,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
     if (ov.proforma_invoice_no && ov.proforma_invoice_no.trim() !== "") {
       merged.proforma_invoice_no = ov.proforma_invoice_no.trim();
     }
+    merged.show_stamp_name = Boolean(ov.show_stamp_name);
     return merged;
   }, [seller, values.seller_override, values.template_id]);
 

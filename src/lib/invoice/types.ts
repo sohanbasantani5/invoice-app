@@ -21,6 +21,7 @@ export type SellerSnapshot = {
   bank_branch?: string | null;
   signatory_designation?: string | null;
   company_stamp?: string | null;
+  show_stamp_name?: boolean | null;
   pi_number?: string | null;
   proforma_invoice_no?: string | null;
   upi_id?: string | null;

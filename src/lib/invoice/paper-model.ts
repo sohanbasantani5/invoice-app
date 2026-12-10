@@ -63,6 +63,8 @@ export type ProformaCorporateData = {
     ifsc: string | null;
   };
   signatoryDesignation: string | null;
+  showStampName: boolean;
+  stampName: string | null;
   footerCaption: string;
 };
 
@@ -298,6 +300,8 @@ export function buildPaperModel(doc: InvoiceDocument, calc: CalcResult): PaperMo
       ifsc: doc.show_bank ? s.bank_ifsc || null : null,
     },
     signatoryDesignation: s.signatory_designation || null,
+    showStampName: Boolean(s.show_stamp_name),
+    stampName: s.company_stamp || (s.legal_name || s.business_name || "Your business name").toUpperCase(),
     footerCaption: isProforma ? "Computer-generated Proforma Invoice" : "Computer-generated Invoice",
   };
 

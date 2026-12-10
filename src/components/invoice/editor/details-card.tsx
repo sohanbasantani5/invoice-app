@@ -184,6 +184,15 @@ export function DetailsCard({
             </Field>
           </>
         )}
+        {(templateId === "proforma-corporate" || isProforma) && (
+          <div className="sm:col-span-2">
+            <Switch
+              label="Show company stamp sub-name"
+              description='Shows bold company name line below "For <Supplier>"'
+              {...r("seller_override.show_stamp_name")}
+            />
+          </div>
+        )}
         {templateId === "proforma-corporate" && (
           <details className="sm:col-span-2 rounded-lg border border-border bg-bg-subtle/50 p-3">
             <summary className="cursor-pointer text-sm font-medium text-ink">

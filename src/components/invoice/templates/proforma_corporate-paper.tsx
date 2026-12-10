@@ -271,13 +271,15 @@ export function ProformaCorporatePaper({ model: m, assets = {}, highlight }: Tem
       {/* Section 5: Right-Aligned Signatory Block */}
       <div style={{ width: "auto", minWidth: "280px", textAlign: "center", marginLeft: "auto", marginRight: "16px", marginTop: "auto", paddingTop: "4mm", breakInside: "avoid" }}>
         <div style={{ fontWeight: 400, color: "#0F172A", whiteSpace: "nowrap" }}>For {c.supplier.name}</div>
-        <div style={{ fontWeight: 700, fontSize: "7.5pt", color: "#0F172A", marginTop: "0.5mm", whiteSpace: "nowrap" }}>
-          {c.supplier.name}
-        </div>
-        <div style={{ margin: "2mm 0", minHeight: "44px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-          {assets.signatureUrl && (
+        {c.showStampName && (
+          <div style={{ fontWeight: 700, fontSize: "7.5pt", color: "#0F172A", marginTop: "0.5mm", whiteSpace: "nowrap" }}>
+            {c.stampName || c.supplier.name}
+          </div>
+        )}
+        <div style={{ margin: "2mm 0", minHeight: "54px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+          {m.signature.enabled && assets.signatureUrl && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={assets.signatureUrl} alt="Authorised Signatory" style={{ maxHeight: "64px", maxWidth: "40mm", objectFit: "contain" }} />
+            <img src={assets.signatureUrl} alt="Authorised Signatory" style={{ height: "72px", maxWidth: "185px", objectFit: "contain" }} />
           )}
         </div>
         <div style={{ fontSize: "7.5pt", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#0F172A" }}>
