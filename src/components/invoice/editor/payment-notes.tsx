@@ -25,7 +25,7 @@ export function PaymentNotes({
   const r = register;
   const hasBank = !!(seller.bank_account_number || seller.bank_name);
   return (
-    <Section id="payment" title="Payment & notes" defaultOpen={false} summary="Bank, UPI QR, signature, notes">
+    <Section id="payment" title="Payment & notes" defaultOpen={true} summary="Bank, UPI QR, signature, notes">
       <div className="flex flex-col gap-2">
         <Switch
           label="Show bank details"

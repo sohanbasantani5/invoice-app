@@ -370,7 +370,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
     <FormProvider {...form}>
       <div className="lg:grid lg:grid-cols-[45fr_55fr] lg:items-start">
         {/* ── Form column ── */}
-        <div className={cn("min-w-0 pb-12", view === "preview" && "hidden lg:block")}>
+        <div className={cn("min-w-0 pb-12 lg:min-h-dvh", view === "preview" && "hidden lg:block")}>
           <div className="sticky top-0 z-20 border-b border-border bg-bg/95 px-4 py-3 backdrop-blur md:px-6">
             <div className="flex items-center gap-3">
               <Link href={id ? `/invoices/${id}` : "/invoices"} className={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label={id ? "Back to invoice" : "Back to invoices"}>

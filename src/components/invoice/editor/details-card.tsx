@@ -51,10 +51,6 @@ export function DetailsCard({
                 setValue("is_proforma", true, { shouldDirty: true });
                 setValue("doc_type", "tax_invoice", { shouldDirty: true });
                 setValue("template_id", "proforma-corporate", { shouldDirty: true });
-                if (number && number.includes("/")) {
-                  const short = number.split("/").pop()?.replace(/^0+(?=\d)/, "") || number;
-                  setValue("invoice_number", short, { shouldDirty: true });
-                }
               } else {
                 setValue("is_proforma", false, { shouldDirty: true });
                 setValue("doc_type", val as InvoiceFormValues["doc_type"], { shouldDirty: true });
