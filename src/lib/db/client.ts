@@ -532,7 +532,7 @@ export function createDbClient(userId?: string) {
         },
         createSignedUrl: async (path: string, expiresIn?: number) => {
           if (path.startsWith("http")) {
-            return { data: { signedUrl: path }, error: null };
+            return { data: { signedUrl: `/api/branding?url=${encodeURIComponent(path)}` }, error: null };
           }
           try {
             const { list } = await import("@vercel/blob");

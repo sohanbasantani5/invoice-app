@@ -109,8 +109,8 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
   const dirty = stable(values) !== lastSaved.current;
 
   const effectiveSeller = useMemo(() => {
-    const ov = preview.seller_override;
-    if (!ov || preview.template_id !== "proforma-corporate") return seller;
+    const ov = values.seller_override;
+    if (!ov || values.template_id !== "proforma-corporate") return seller;
     const merged: SellerSnapshot = { ...seller };
     if (ov.business_name && ov.business_name.trim() !== "") {
       const cleanName = ov.business_name.trim().replace(/^For\s+/i, "");
@@ -127,7 +127,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
       merged.pi_number = ov.pi_number.trim();
     }
     return merged;
-  }, [seller, preview.seller_override, preview.template_id]);
+  }, [seller, values.seller_override, values.template_id]);
 
   const doc = useMemo(() => formToDocument(preview, effectiveSeller, { status, amountPaidPaise }), [preview, effectiveSeller, status, amountPaidPaise]);
   const calc = useMemo(() => calcDocument(doc), [doc]);

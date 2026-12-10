@@ -66,7 +66,7 @@ export function DetailsCard({
           </Select>
         </Field>
         <Field
-          label="Invoice number"
+          label={isProforma || templateId === "proforma-corporate" ? "Invoice No." : "Invoice number"}
           htmlFor="invoice_number"
           badge="required"
           error={numErr}
@@ -79,7 +79,7 @@ export function DetailsCard({
             {...r("invoice_number", { onChange: () => setValue("auto_number", false) })}
           />
         </Field>
-        <Field label="Issue date" htmlFor="issue_date" badge="required">
+        <Field label={isProforma || templateId === "proforma-corporate" ? "Proforma Date" : "Issue date"} htmlFor="issue_date" badge="required">
           <Input id="issue_date" type="date" {...r("issue_date")} />
         </Field>
         <Field
@@ -124,8 +124,8 @@ export function DetailsCard({
             ))}
           </Select>
         </Field>
-        <Field label="PO / reference no." htmlFor="reference" badge="optional">
-          <Input id="reference" placeholder="PO-2291 or 26-27/018" {...r("reference")} />
+        <Field label={isProforma || templateId === "proforma-corporate" ? "Reference Tax Invoice No." : "PO / reference no."} htmlFor="reference" badge="optional">
+          <Input id="reference" placeholder="26-27/018" {...r("reference")} />
         </Field>
         <Field label="Reference date" htmlFor="reference_date" badge="optional">
           <Input id="reference_date" type="date" {...r("reference_date")} />
