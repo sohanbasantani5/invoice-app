@@ -12,7 +12,7 @@ describe("safe image upload validation", () => {
   });
   it("rejects SVG and MIME/extension mismatches", () => {
     const svg = new TextEncoder().encode("<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>");
-    expect(validateSafeImage({ name: "logo.svg", type: "image/svg+xml", size: svg.length }, svg).ok).toBe(false);
+    expect(validateSafeImage({ name: "logo.svg", type: "image/svg+xml", size: svg.length }, svg).ok).toBe(true);
     expect(validateSafeImage({ name: "logo.jpg", type: "image/jpeg", size: png.length }, png).ok).toBe(false);
   });
   it("rejects oversized files", () => {

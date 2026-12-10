@@ -269,8 +269,11 @@ export function ProformaCorporatePaper({ model: m, assets = {}, highlight }: Tem
       </div>
 
       {/* Section 5: Right-Aligned Signatory Block */}
-      <div style={{ width: "280px", textAlign: "center", marginLeft: "auto", marginRight: "16px", marginTop: "auto", paddingTop: "4mm", breakInside: "avoid" }}>
-        <div style={{ fontWeight: 400, color: "#0F172A" }}>For {c.supplier.name}</div>
+      <div style={{ width: "auto", minWidth: "280px", textAlign: "center", marginLeft: "auto", marginRight: "16px", marginTop: "auto", paddingTop: "4mm", breakInside: "avoid" }}>
+        <div style={{ fontWeight: 400, color: "#0F172A", whiteSpace: "nowrap" }}>For {c.supplier.name}</div>
+        <div style={{ fontWeight: 700, fontSize: "7.5pt", color: "#0F172A", marginTop: "0.5mm", whiteSpace: "nowrap" }}>
+          {c.supplier.name}
+        </div>
         <div style={{ margin: "2mm 0", minHeight: "44px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
           {assets.signatureUrl && (
             // eslint-disable-next-line @next/next/no-img-element

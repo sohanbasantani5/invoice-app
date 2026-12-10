@@ -359,7 +359,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
 
   return (
     <FormProvider {...form}>
-      <div className="lg:grid lg:h-dvh lg:grid-cols-[45fr_55fr]">
+      <div className="lg:grid lg:h-dvh lg:overflow-hidden lg:grid-cols-[45fr_55fr]">
         {/* ── Form column ── */}
         <div data-lenis-prevent className={cn("min-w-0 lg:overflow-y-auto", view === "preview" && "hidden lg:block")}>
           <div className="sticky top-0 z-20 border-b border-border bg-bg/95 px-4 py-3 backdrop-blur md:px-6">

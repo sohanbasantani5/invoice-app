@@ -223,8 +223,9 @@ export function ProformaCorporatePdf({ model: m, assets = {} }: PdfTemplateProps
         </View>
 
         {/* Section 5: Right-Aligned Signatory Block */}
-        <View style={{ width: 280, alignSelf: "flex-end", alignItems: "center", marginRight: 16, marginTop: "auto", paddingTop: mm(4) }} wrap={false}>
+        <View style={{ minWidth: 280, alignSelf: "flex-end", alignItems: "center", marginRight: 16, marginTop: "auto", paddingTop: mm(4) }} wrap={false}>
           <Text style={{ fontWeight: 400, textAlign: "center" }}>For {c.supplier.name}</Text>
+          <Text style={{ fontWeight: 700, fontSize: 7.5, textAlign: "center", marginTop: mm(0.5) }}>{c.supplier.name}</Text>
           <View style={{ alignItems: "center", marginVertical: mm(2), minHeight: 44, justifyContent: "center" }}>
             {assets.signatureUrl && (
               <Image src={assets.signatureUrl} style={{ maxHeight: 64, maxWidth: mm(40), objectFit: "contain" }} />
