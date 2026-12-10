@@ -209,6 +209,9 @@ export function DetailsCard({
               <Field label="PI No." htmlFor="so-pi">
                 <Input id="so-pi" className="font-mono" placeholder="PI-26-27/018" {...r("seller_override.pi_number")} />
               </Field>
+              <Field label="Invoice No." htmlFor="so-inv-no">
+                <Input id="so-inv-no" className="font-mono" placeholder="28" {...r("seller_override.proforma_invoice_no")} />
+              </Field>
             </div>
           </details>
         )}

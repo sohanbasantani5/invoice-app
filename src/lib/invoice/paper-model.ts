@@ -215,8 +215,14 @@ export function buildPaperModel(doc: InvoiceDocument, calc: CalcResult): PaperMo
   if (doc.reference) corpDetails.push({ label: "Reference Tax Invoice No.:", value: doc.reference });
   if (doc.reference_date) corpDetails.push({ label: "Reference Date:", value: formatDate(doc.reference_date) || "—" });
   if (isProforma) {
-    corpDetails.push({ label: "PI No.:", value: s.pi_number || `PI-${doc.invoice_number || "—"}` });
-    corpDetails.push({ label: "Invoice No.:", value: doc.invoice_number || "—" });
+    const shortInvNo =
+      s.proforma_invoice_no ||
+      (doc.invoice_number?.includes("/")
+        ? doc.invoice_number.split("/").pop()?.replace(/^0+(?=\d)/, "")
+        : doc.invoice_number) ||
+      "—";
+    corpDetails.push({ label: "PI No.:", value: s.pi_number || `PI-${shortInvNo}` });
+    corpDetails.push({ label: "Invoice No.:", value: shortInvNo });
   } else {
     corpDetails.push({ label: "Invoice No.:", value: doc.invoice_number || "—" });
     if (doc.due_date) {

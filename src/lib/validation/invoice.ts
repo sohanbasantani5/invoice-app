@@ -61,6 +61,7 @@ export const invoiceFormSchema = z.object({
       company_stamp: text(120),
       signatory_designation: text(80),
       pi_number: text(40),
+      proforma_invoice_no: text(40),
     })
     .optional(),
   client_id: z.uuid().nullable().default(null),

@@ -20,9 +20,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       >
         Skip to content
       </a>
-      <div className="flex min-h-dvh">
+      <div className="flex min-h-dvh lg:h-dvh lg:overflow-hidden">
         <Sidebar businessName={profile.business_name ?? ""} />
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 pb-24 outline-none lg:pb-0">{children}</main>
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 pb-24 outline-none lg:flex lg:flex-col lg:min-h-0 lg:overflow-y-auto lg:pb-0">{children}</main>
       </div>
       <BottomNav />
       <LazyCommandMenu />
