@@ -23,9 +23,9 @@ export function DetailsCard({
   isNew: boolean;
 }) {
   const { register, setValue, control } = useFormContext<InvoiceFormValues>();
-  const [docType, number, autoNumber, issue, due, pos, lines, ship] = useWatch({
+  const [docType, isProforma, templateId, number, autoNumber, issue, due, pos, lines, ship] = useWatch({
     control,
-    name: ["doc_type", "invoice_number", "auto_number", "issue_date", "due_date", "place_of_supply_code", "lines", "ship_to_enabled"],
+    name: ["doc_type", "is_proforma", "template_id", "invoice_number", "auto_number", "issue_date", "due_date", "place_of_supply_code", "lines", "ship_to_enabled"],
   });
   const taxInvoice = docType === "tax_invoice";
   const rates = (lines ?? []).filter((l) => l.name?.trim()).map((l) => Number(l.gst_rate) || 0);
@@ -42,12 +42,27 @@ export function DetailsCard({
     <Section id="details" title="Invoice details" summary={`${number || "New"} · ${formatDate(issue)}`}>
       <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
         <Field label="Document type" htmlFor="doc_type" badge="required">
-          <Select id="doc_type" {...r("doc_type")}>
+          <Select
+            id="doc_type"
+            value={isProforma ? "proforma" : docType}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (val === "proforma") {
+                setValue("is_proforma", true, { shouldDirty: true });
+                setValue("doc_type", "tax_invoice", { shouldDirty: true });
+                setValue("template_id", "proforma-corporate", { shouldDirty: true });
+              } else {
+                setValue("is_proforma", false, { shouldDirty: true });
+                setValue("doc_type", val as InvoiceFormValues["doc_type"], { shouldDirty: true });
+              }
+            }}
+          >
             {allowedDocTypes(gstStatus).map((t) => (
               <option key={t} value={t}>
                 {DOC_LABELS[t]}
               </option>
             ))}
+            <option value="proforma">Proforma invoice</option>
           </Select>
         </Field>
         <Field
@@ -163,6 +178,61 @@ export function DetailsCard({
               </Select>
             </Field>
           </>
+        )}
+        {templateId === "proforma-corporate" && (
+          <details className="sm:col-span-2 rounded-lg border border-border bg-bg-subtle/50 p-3">
+            <summary className="cursor-pointer text-sm font-medium text-ink">
+              Supplier, Bank &amp; Signatory Override (This Invoice Only)
+            </summary>
+            <p className="mt-1 text-xs text-ink-3">
+              Leave any field blank to use your default Settings profile.
+            </p>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Supplier / Business Name" htmlFor="so-name">
+                <Input id="so-name" placeholder="TOBC ENTERTAINMENT (OPC) PRIVATE LIMITED" {...r("seller_override.business_name")} />
+              </Field>
+              <Field label="Address" htmlFor="so-addr">
+                <Input id="so-addr" placeholder="Street / Building" {...r("seller_override.address_line1")} />
+              </Field>
+              <Field label="City" htmlFor="so-city">
+                <Input id="so-city" placeholder="Mumbai" {...r("seller_override.city")} />
+              </Field>
+              <Field label="State" htmlFor="so-state">
+                <Select id="so-state" {...r("seller_override.state_code")}>
+                  <option value="">Use profile state</option>
+                  {STATES.map((s) => (
+                    <option key={s.code} value={s.code}>
+                      {s.name} ({s.code})
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Contact" htmlFor="so-phone">
+                <Input id="so-phone" placeholder="+91 98XXXXXXXX" {...r("seller_override.phone")} />
+              </Field>
+              <Field label="Email" htmlFor="so-email">
+                <Input id="so-email" type="email" placeholder="accounts@company.com" {...r("seller_override.email")} />
+              </Field>
+              <Field label="PAN" htmlFor="so-pan">
+                <Input id="so-pan" className="font-mono uppercase" maxLength={10} placeholder="AAKCT1234F" {...r("seller_override.pan")} />
+              </Field>
+              <Field label="Bank Name" htmlFor="so-bank">
+                <Input id="so-bank" placeholder="HDFC Bank" {...r("seller_override.bank_name")} />
+              </Field>
+              <Field label="Account No." htmlFor="so-acc">
+                <Input id="so-acc" className="font-mono" placeholder="502000XXXXXXXX" {...r("seller_override.bank_account_number")} />
+              </Field>
+              <Field label="Branch" htmlFor="so-branch">
+                <Input id="so-branch" placeholder="Boisar" {...r("seller_override.bank_branch")} />
+              </Field>
+              <Field label="IFSC" htmlFor="so-ifsc">
+                <Input id="so-ifsc" className="font-mono uppercase" maxLength={11} placeholder="HDFC0001234" {...r("seller_override.bank_ifsc")} />
+              </Field>
+              <Field label="Signatory Designation" htmlFor="so-desig">
+                <Input id="so-desig" placeholder="DIRECTOR" {...r("seller_override.signatory_designation")} />
+              </Field>
+            </div>
+          </details>
         )}
       </div>
     </Section>

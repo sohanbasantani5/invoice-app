@@ -108,7 +108,19 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
   // eslint-disable-next-line react-hooks/refs -- compare against the last saved snapshot on every render
   const dirty = stable(values) !== lastSaved.current;
 
-  const doc = useMemo(() => formToDocument(preview, seller, { status, amountPaidPaise }), [preview, seller, status, amountPaidPaise]);
+  const effectiveSeller = useMemo(() => {
+    const ov = preview.seller_override;
+    if (!ov || preview.template_id !== "proforma-corporate") return seller;
+    const merged: SellerSnapshot = { ...seller };
+    for (const [k, v] of Object.entries(ov)) {
+      if (typeof v === "string" && v.trim() !== "") {
+        (merged as Record<string, unknown>)[k] = v.trim();
+      }
+    }
+    return merged;
+  }, [seller, preview.seller_override, preview.template_id]);
+
+  const doc = useMemo(() => formToDocument(preview, effectiveSeller, { status, amountPaidPaise }), [preview, effectiveSeller, status, amountPaidPaise]);
   const calc = useMemo(() => calcDocument(doc), [doc]);
   const model = useMemo(() => buildPaperModel(doc, calc), [doc, calc]);
   const qr = useQr(model.payment.upiText);

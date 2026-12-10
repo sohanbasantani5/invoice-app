@@ -37,6 +37,7 @@ function Line({
   const { register, setValue, control } = useFormContext<InvoiceFormValues>();
   const name = useWatch({ control, name: `lines.${index}.name` });
   const gst = useWatch({ control, name: `lines.${index}.gst_rate` });
+  const templateId = useWatch({ control, name: "template_id" });
   const p = `lines.${index}` as const;
   const enterAdds = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && index === count - 1) {
@@ -107,7 +108,7 @@ function Line({
           </Select>
         </Field>
       </div>
-      <details className="group">
+      <details className="group" open={templateId === "proforma-corporate" ? true : undefined}>
         <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-xs text-ink-3 hover:text-ink [&::-webkit-details-marker]:hidden">
           <span className="group-open:hidden">+ Description, SAC, discount</span>
           <span className="hidden group-open:inline">− Hide details</span>

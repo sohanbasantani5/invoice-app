@@ -248,11 +248,13 @@ export function ProformaCorporatePaper({ model: m, assets = {}, highlight }: Tem
         <div>
           <div style={{ fontWeight: 700, color: NAVY, marginBottom: "1.2mm" }}>Notes</div>
           {notesList.length > 0 && (
-            <ol style={{ margin: 0, paddingLeft: "4.5mm", color: "#1E293B" }}>
+            <div style={{ color: "#1E293B" }}>
               {notesList.map((n, idx) => (
-                <li key={idx} style={{ marginBottom: "0.5mm" }}>{n}</li>
+                <div key={idx} style={{ marginBottom: "0.5mm" }}>
+                  {idx + 1}. {n}
+                </div>
               ))}
-            </ol>
+            </div>
           )}
         </div>
       </div>
@@ -260,17 +262,15 @@ export function ProformaCorporatePaper({ model: m, assets = {}, highlight }: Tem
       {/* Section 5: Right-Aligned Signatory Block */}
       <div style={{ width: "280px", textAlign: "center", marginLeft: "auto", marginRight: "16px", marginTop: "auto", paddingTop: "4mm", breakInside: "avoid" }}>
         <div style={{ fontWeight: 400, color: "#0F172A" }}>For {c.supplier.name}</div>
-        <div style={{ margin: "3mm 0", minHeight: "12mm", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+        <div style={{ margin: "2mm 0", minHeight: "44px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
           {assets.signatureUrl && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={assets.signatureUrl} alt="Authorised Signatory" style={{ maxHeight: "56px", maxWidth: "40mm", objectFit: "contain" }} />
           )}
         </div>
-        {c.signatoryDesignation && (
-          <div style={{ fontSize: "7.5pt", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#0F172A" }}>
-            {c.signatoryDesignation}
-          </div>
-        )}
+        <div style={{ fontSize: "7.5pt", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#0F172A" }}>
+          {c.signatoryDesignation || "DIRECTOR"}
+        </div>
         <div style={{ fontWeight: 600, color: MUTED }}>Authorised Signatory</div>
       </div>
 
