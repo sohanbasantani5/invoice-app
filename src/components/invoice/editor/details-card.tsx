@@ -121,7 +121,7 @@ export function DetailsCard({
         </Field>
         {pf && !split && (
           <Field label="PI No." htmlFor="top-pi-no" badge="optional">
-            <Input id="top-pi-no" className="font-mono" placeholder="PI-26-27/018" {...r("seller_override.pi_number")} />
+            <Input id="top-pi-no" className="font-mono" placeholder="PI-26-27/001" {...r("seller_override.pi_number")} />
           </Field>
         )}
         <Field
@@ -244,7 +244,7 @@ export function DetailsCard({
               <Input id="reference_date" type="date" {...r("reference_date")} />
             </Field>
             <Field label="PI No." htmlFor="so-pi" badge="optional">
-              <Input id="so-pi" className="font-mono" placeholder="PI-26-27/018" {...r("seller_override.pi_number")} />
+              <Input id="so-pi" className="font-mono" placeholder="PI-26-27/001" {...r("seller_override.pi_number")} />
             </Field>
             <Field label="Invoice No. (on the proforma)" htmlFor="so-inv-no" badge="optional">
               <Input id="so-inv-no" className="font-mono" placeholder="28" {...r("seller_override.proforma_invoice_no")} />
@@ -257,10 +257,10 @@ export function DetailsCard({
               />
             </div>
             <Field label="Supplier / Business Name" htmlFor="so-name" badge="optional">
-              <Input id="so-name" placeholder="TOBC ENTERTAINMENT (OPC) PRIVATE LIMITED" {...r("seller_override.business_name")} />
+              <Input id="so-name" placeholder="YOUR COMPANY PRIVATE LIMITED" {...r("seller_override.business_name")} />
             </Field>
             <Field label="Company Stamp / Sub-Name" htmlFor="so-stamp" badge="optional">
-              <Input id="so-stamp" placeholder="TOBC ENTERTAINMENT (OPC) PRIVATE LIMITED" {...r("seller_override.company_stamp")} />
+              <Input id="so-stamp" placeholder="YOUR COMPANY PRIVATE LIMITED" {...r("seller_override.company_stamp")} />
             </Field>
             <Field label="Signatory Designation" htmlFor="so-desig" badge="optional">
               <Input id="so-desig" placeholder="DIRECTOR" {...r("seller_override.signatory_designation")} />
@@ -289,16 +289,16 @@ export function DetailsCard({
             </p>
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Supplier / Business Name" htmlFor="so-name">
-                <Input id="so-name" placeholder="TOBC ENTERTAINMENT (OPC) PRIVATE LIMITED" {...r("seller_override.business_name")} />
+                <Input id="so-name" placeholder="YOUR COMPANY PRIVATE LIMITED" {...r("seller_override.business_name")} />
               </Field>
               <Field label="Company Stamp / Sub-Name" htmlFor="so-stamp">
-                <Input id="so-stamp" placeholder="TOBC ENTERTAINMENT (OPC) PRIVATE LIMITED" {...r("seller_override.company_stamp")} />
+                <Input id="so-stamp" placeholder="YOUR COMPANY PRIVATE LIMITED" {...r("seller_override.company_stamp")} />
               </Field>
               <Field label="Signatory Designation" htmlFor="so-desig">
                 <Input id="so-desig" placeholder="DIRECTOR" {...r("seller_override.signatory_designation")} />
               </Field>
               <Field label="PI No." htmlFor="so-pi">
-                <Input id="so-pi" className="font-mono" placeholder="PI-26-27/018" {...r("seller_override.pi_number")} />
+                <Input id="so-pi" className="font-mono" placeholder="PI-26-27/001" {...r("seller_override.pi_number")} />
               </Field>
               <Field label="Invoice No." htmlFor="so-inv-no">
                 <Input id="so-inv-no" className="font-mono" placeholder="28" {...r("seller_override.proforma_invoice_no")} />

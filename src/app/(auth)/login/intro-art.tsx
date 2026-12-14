@@ -7,9 +7,8 @@ import { useGSAP } from "@gsap/react";
 gsap.registerPlugin(useGSAP);
 
 const LINES = [
-  { name: "Podcast edit · Ep 12", amt: "₹4,000.00" },
-  { name: "Reel cut-downs × 3", amt: "₹3,600.00" },
-  { name: "Thumbnail design", amt: "₹1,200.00" },
+  { name: "Creative Production & Design", amt: "₹40,000.00" },
+  { name: "CGST 9% + SGST 9%", amt: "₹7,200.00" },
 ];
 
 /**
@@ -45,12 +44,12 @@ export function IntroArt() {
       <div className="absolute inset-0 flex flex-col px-[7.6%] pt-[5.4%] font-sans text-[#17181B]">
         <div className="flex items-start justify-between">
           <div data-fade>
-            <div className="font-heading text-[13px] font-semibold">Sample Business</div>
-            <div className="text-[8px] text-[#8A8D94]">Mumbai, Maharashtra</div>
+            <div className="font-heading text-[13px] font-semibold">Sohan Basantani</div>
+            <div className="text-[8px] text-[#8A8D94]">Bill To: Apex Media</div>
           </div>
           <div data-fade className="text-right">
-            <div className="text-[7px] tracking-[0.18em] text-[#1F5C4B]">INVOICE</div>
-            <div className="font-heading text-[11px] font-semibold">SB/2026-27/014</div>
+            <div className="text-[7px] tracking-[0.18em] text-[#1F5C4B]">TAX INVOICE</div>
+            <div className="font-heading text-[11px] font-semibold">INV/2026-27/014</div>
           </div>
         </div>
         <div data-fade className="mt-[9%] text-[7px] tracking-wider text-[#8A8D94]">
@@ -67,7 +66,7 @@ export function IntroArt() {
         <div data-total className="mt-auto mb-[19%] ml-auto w-[42%] text-right">
           <div className="flex justify-between text-[10px] font-semibold">
             <span>Total</span>
-            <span className="tnum">₹8,800.00</span>
+            <span className="tnum">₹47,200.00</span>
           </div>
           <div className="mt-1 text-[7px] text-[#1F5C4B]">Scan to pay via UPI</div>
         </div>

@@ -88,7 +88,7 @@ function Landing() {
           <div className="rounded-[28px] border border-black/[0.06] bg-white/60 p-2 shadow-[0_2px_4px_rgba(17,24,21,0.04),0_32px_80px_rgba(17,24,21,0.12)] backdrop-blur dark:border-white/10 dark:bg-white/5">
             <div className="grid gap-2 overflow-hidden rounded-[22px] bg-bg md:grid-cols-[1.1fr_0.9fr]">
               <ShowcaseDashboard />
-              <ShowcaseProforma />
+              <ShowcaseInvoice />
             </div>
           </div>
         </section>
@@ -136,9 +136,9 @@ function ShowcaseDashboard() {
   return (
     <div className="p-5" aria-hidden>
       <div className="flex items-center gap-2">
-        <span className="grid size-7 place-items-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent">TE</span>
-        <span className="text-sm font-semibold">TOBC Entertainment</span>
-        <span className="ml-auto rounded-full bg-lime px-2 py-0.5 text-[10px] font-semibold text-on-lime">FY 2026-27</span>
+        <span className="grid size-7 place-items-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent">SB</span>
+        <span className="text-sm font-semibold">Sohan Basantani</span>
+        <span className="ml-auto rounded-full bg-lime px-2 py-0.5 text-[10px] font-semibold text-on-lime">FY 2026–27</span>
       </div>
       <div className="mt-4 grid grid-cols-3 gap-2">
         {stats.map(([l, v]) => (
@@ -158,8 +158,8 @@ function ShowcaseDashboard() {
       </div>
       <ul className="mt-3 divide-y divide-border rounded-xl border border-border bg-surface text-[12px]">
         {[
-          ["People Group", "INV/2026-27/020", "Paid"],
-          ["Shaadi.com", "PI-26-27/018", "Proforma"],
+          ["Apex Media", "INV/2026-27/014", "Paid"],
+          ["Kiran Labs", "INV/2026-27/015", "Sent"],
         ].map(([c, n, s]) => (
           <li key={n} className="flex items-center gap-2 px-3 py-2">
             <span className="min-w-0 flex-1 truncate font-medium">{c}</span>
@@ -172,22 +172,21 @@ function ShowcaseDashboard() {
   );
 }
 
-/** Static illustration of a Proforma Corporate invoice (sample content). */
-function ShowcaseProforma() {
+/** Static illustration of a standard tax invoice (sample content). */
+function ShowcaseInvoice() {
   return (
     <div className="flex items-center justify-center bg-surface-2 p-5" aria-hidden>
       <div className="w-full max-w-[320px] rotate-[1.2deg] rounded-md bg-white p-4 text-[#0F172A] shadow-[0_12px_32px_rgba(17,24,21,0.14)]">
-        <p className="text-center text-[11px] font-bold tracking-wide text-[#1B365D]">PROFORMA INVOICE</p>
-        <p className="text-center text-[7px] text-[#475569]">For payment processing only — not a Tax Invoice</p>
+        <p className="text-center text-[11px] font-bold tracking-wide text-[#1B365D]">TAX INVOICE</p>
         <div className="mt-3 grid grid-cols-3 border border-[#CBD5E1] text-[7px]">
           {["SUPPLIER", "BILL TO", "DETAILS"].map((h) => (
             <p key={h} className="border-r border-[#CBD5E1] bg-[#E8EEF5] px-1.5 py-1 font-bold text-[#1B365D] last:border-r-0">
               {h}
             </p>
           ))}
-          <p className="border-r border-t border-[#CBD5E1] px-1.5 py-1.5">TOBC ENTERTAINMENT (OPC) PVT LTD</p>
-          <p className="border-r border-t border-[#CBD5E1] px-1.5 py-1.5">PEOPLE GROUP</p>
-          <p className="border-t border-[#CBD5E1] px-1.5 py-1.5 font-mono">PI-26-27/018</p>
+          <p className="border-r border-t border-[#CBD5E1] px-1.5 py-1.5">Sohan Basantani</p>
+          <p className="border-r border-t border-[#CBD5E1] px-1.5 py-1.5">Apex Media</p>
+          <p className="border-t border-[#CBD5E1] px-1.5 py-1.5 font-mono">INV/2026-27/014</p>
         </div>
         <div className="mt-2 border border-[#CBD5E1] text-[7px]">
           <div className="flex bg-[#1B365D] px-1.5 py-1 font-semibold text-white">
@@ -195,23 +194,22 @@ function ShowcaseProforma() {
             <span>Total</span>
           </div>
           <div className="flex px-1.5 py-1.5">
-            <span className="flex-1">Production service</span>
-            <span className="font-mono">40,000.00</span>
+            <span className="flex-1">Creative Production &amp; Design</span>
+            <span className="font-mono">₹40,000.00</span>
           </div>
           <div className="flex border-t border-[#CBD5E1] px-1.5 py-1 text-[#475569]">
             <span className="flex-1">CGST 9% + SGST 9%</span>
-            <span className="font-mono">7,200.00</span>
+            <span className="font-mono">₹7,200.00</span>
           </div>
           <div className="flex border-t border-[#CBD5E1] bg-[#E8EEF5] px-1.5 py-1 font-bold">
-            <span className="flex-1">Total Proforma Amount</span>
-            <span className="font-mono">47,200.00</span>
+            <span className="flex-1">Total</span>
+            <span className="font-mono">₹47,200.00</span>
           </div>
         </div>
         <div className="mt-4 flex justify-end">
           <div className="text-center text-[7px]">
             <p className="font-[cursive] text-[13px] leading-none text-[#1B365D]">Sohan</p>
-            <p className="mt-1 font-bold">DIRECTOR</p>
-            <p className="text-[#475569]">Authorised Signatory</p>
+            <p className="mt-1 font-bold">Authorised Signatory</p>
           </div>
         </div>
       </div>
