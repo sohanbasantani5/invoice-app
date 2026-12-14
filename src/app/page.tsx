@@ -9,10 +9,12 @@ export const metadata = {
   description: "GST tax invoices, Proforma invoices and multiple business accounts, with PDF and email in one click.",
 };
 
-/** Signed-in visitors go straight to their dashboard; everyone else sees the landing page. */
-export default async function Home() {
+/** Signed-in visitors go straight to their dashboard (unless ?preview=landing); everyone else sees the landing page. */
+export default async function Home({ searchParams }: { searchParams: Promise<{ preview?: string | string[] }> }) {
+  // ?preview=landing shows this page even when signed in.
+  const { preview } = await searchParams;
   const { user } = await getUser().catch(() => ({ user: null }));
-  if (user) redirect("/dashboard");
+  if (user && preview !== "landing") redirect("/dashboard");
   return <Landing />;
 }
 

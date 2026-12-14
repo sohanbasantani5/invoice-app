@@ -25,7 +25,7 @@ export function ScaledPaper({ children, maxScale = 1 }: { children: React.ReactN
   }, [maxScale]);
 
   return (
-    <div ref={outer} className="w-full">
+    <div ref={outer} className="invoice-paper-scope w-full">
       <div style={{ height: height * scale }} className="relative">
         <div
           ref={inner}

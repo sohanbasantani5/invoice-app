@@ -6,7 +6,7 @@
 
 /* Design tokens — docs/02-DESIGN-SYSTEM.md §2. Use semantic names, never raw hex. */
 :root {
-  --bg: #f7f6f2;
+  --bg: #f5f6f8;
   --surface: #ffffff;
   --surface-2: #f0eee8;
   --border: #e4e1d9;
@@ -21,6 +21,7 @@
   --on-lime: #111815;
   --glass: rgba(255, 255, 255, 0.75);
   --glass-border: rgba(0, 0, 0, 0.06);
+  --app-mono: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --on-accent: #ffffff;
   --success: #276943;
   --warning: #8a560e;
@@ -128,7 +129,9 @@
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-instrument), var(--font-inter), ui-sans-serif, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  /* UI numbers use Plus Jakarta Sans (clean zeros) with tabular figures; the invoice paper switches
+     --app-mono back to JetBrains Mono so the preview matches the PDF. */
+  --font-mono: var(--app-mono);
 
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -281,4 +284,27 @@ html.lenis body {
 @media (prefers-reduced-motion: reduce) {
   .rise-in { animation: none; }
   .lift:hover { transform: none; }
+}
+/* Numbers in the UI line up in columns without a monospace face. */
+.font-mono {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+/* The invoice paper keeps the document's own monospace (same as the PDF). */
+.invoice-paper-scope {
+  --app-mono: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+/* Luminous canvas: mist-white with a soft cool-sky (top-left) and mint (top-right) wash. */
+.app-canvas {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(60% 45% at 0% 0%, rgba(232, 241, 255, 0.9) 0%, rgba(232, 241, 255, 0) 70%),
+    radial-gradient(55% 40% at 100% 0%, rgba(235, 247, 241, 0.9) 0%, rgba(235, 247, 241, 0) 70%);
+  background-attachment: fixed;
+}
+.dark .app-canvas {
+  background-image:
+    radial-gradient(60% 45% at 0% 0%, rgba(40, 60, 90, 0.25) 0%, rgba(40, 60, 90, 0) 70%),
+    radial-gradient(55% 40% at 100% 0%, rgba(30, 70, 55, 0.25) 0%, rgba(30, 70, 55, 0) 70%);
 }

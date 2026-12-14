@@ -16,9 +16,9 @@ export function MonthlyChart({ months }: { months: { label: string; paise: numbe
     <div className="mt-2 pt-8">
       <div className="relative h-48" aria-hidden>
         {[0.5, 1].map((f) => (
-          <div key={f} className="absolute inset-x-0 border-t border-dashed border-border" style={{ bottom: `${f * 100}%` }} />
+          <div key={f} className="absolute inset-x-0 border-t border-black/[0.05] dark:border-white/[0.06]" style={{ bottom: `${f * 100}%` }} />
         ))}
-        <div className="absolute inset-0 grid grid-cols-12 items-end gap-0.5 border-b border-border-strong">
+        <div className="absolute inset-0 grid grid-cols-12 items-end gap-1.5 border-b border-black/[0.08] dark:border-white/[0.1]">
           {months.map((m, i) => (
             <div
               key={m.label}
@@ -27,11 +27,11 @@ export function MonthlyChart({ months }: { months: { label: string; paise: numbe
               onMouseLeave={() => setActive(null)}
             >
               <div
-                className="w-full max-w-6 rounded-t-[4px] bg-accent transition-[height,opacity] duration-300"
-                style={{ height: `${(m.paise / max) * 100}%`, opacity: active === null || active === i ? 1 : 0.55 }}
+                className="w-full max-w-7 rounded-full bg-gradient-to-t from-[#14533C] to-[#2E9B72] transition-[height,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{ height: m.paise > 0 ? `max(${(m.paise / max) * 100}%, 8px)` : "4px", opacity: m.paise === 0 ? 0.18 : active === null || active === i ? 1 : 0.45 }}
               />
               {(active === i || (active === null && i === peak && m.paise > 0)) && (
-                <div className={`pointer-events-none absolute bottom-full z-10 mb-1 rounded-md border border-border bg-surface px-2 py-1 text-xs whitespace-nowrap shadow-float ${i < 2 ? "left-0" : i > 9 ? "right-0" : "left-1/2 -translate-x-1/2"}`}>
+                <div className={`pointer-events-none absolute bottom-full z-10 mb-2 rounded-lg border border-white/80 bg-white/75 px-2.5 py-1.5 text-xs whitespace-nowrap shadow-[0_8px_24px_rgba(15,23,42,0.12)] backdrop-blur-xl dark:border-white/10 dark:bg-surface/80 ${i < 2 ? "left-0" : i > 9 ? "right-0" : "left-1/2 -translate-x-1/2"}`}>
                   <span className="text-ink-3">{m.label} </span>
                   <span className="tnum font-medium text-ink">{formatMoney(m.paise)}</span>
                 </div>

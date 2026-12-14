@@ -57,8 +57,10 @@ export function ChipPanels({ panels, defaultOpen = [] }: { panels: ChipPanel[]; 
               id={`${base}-${p.id}`}
               inert={!on}
               className={cn(
-                "grid transition-[grid-template-rows,opacity] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
-                on ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+                "relative grid transition-[grid-template-rows,opacity] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
+                // relative + clipping: hidden absolutely-positioned inputs (sr-only file inputs) would otherwise
+                // escape the collapsed panel and stretch the page.
+                on ? "grid-rows-[1fr] opacity-100" : "pointer-events-none h-0 grid-rows-[0fr] overflow-hidden opacity-0",
               )}
             >
               <div className="overflow-hidden">

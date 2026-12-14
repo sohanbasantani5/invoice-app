@@ -26,9 +26,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       >
         Skip to content
       </a>
-      <div className="flex min-h-dvh mb-0 pb-0">
+      <div className="app-canvas flex min-h-dvh">
         <Sidebar businessName={profile.business_name ?? ""} profiles={profiles} activeProfileId={activeProfile?.id ?? null} currentUserId={user.id} />
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 mb-0 pb-0 outline-none">
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
           <MobileProfileBar profiles={profiles} activeProfileId={activeProfile?.id ?? null} currentUserId={user.id} />
           {children}
         </main>

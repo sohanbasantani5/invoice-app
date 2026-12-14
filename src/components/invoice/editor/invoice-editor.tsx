@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormProvider, useForm, useFormContext, useWatch } from "react-hook-form";
 import { toast } from "sonner";
-import { ArrowLeft, Copy, Download, FileText, Info, LayoutTemplate, MoreHorizontal, Pencil, Printer, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, Download, FileText, Info, LayoutTemplate, MoreHorizontal, Printer, RefreshCw, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { SectionVariantContext } from "./section";
@@ -100,7 +100,6 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
   const [saving, setSaving] = useState(false);
   const [numberError, setNumberError] = useState<string | null>(null);
   const [view, setView] = useState<"edit" | "preview">("edit");
-  const [fromOpen, setFromOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
@@ -315,7 +314,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
       <ComplianceBadge
         items={checklist}
         onOpenSection={(f) => {
-          if (f.startsWith("seller")) setFromOpen(true);
+          if (f.startsWith("seller")) document.getElementById("from")?.scrollIntoView({ behavior: "smooth", block: "center" });
         }}
       />
       <Menu
@@ -398,17 +397,12 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
                 </Button>
               </div>
             </div>
-            <div
-              inert={!templatesOpen}
-              className={cn(
-                "grid transition-[grid-template-rows,opacity] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
-                templatesOpen ? "mt-3 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
-              )}
-            >
-              <div className="max-h-[55vh] overflow-y-auto" data-lenis-prevent>
+            {/* Only mounted while open: a collapsed copy would still stretch the page under the sticky bar. */}
+            {templatesOpen && (
+              <div className="rise-in mt-3 max-h-[55vh] overflow-y-auto" data-lenis-prevent>
                 <TemplateSelector />
               </div>
-            </div>
+            )}
             {viewTabs}
           </div>
 
@@ -440,88 +434,67 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
                 />
               </div>
 
-              {/* From + Bill to */}
-              <div className="grid gap-4 2xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] 2xl:items-start">
-                <section
-                  id="from"
-                  className="rise-in scroll-mt-28 rounded-2xl border border-border bg-surface px-4 pt-4 pb-5 md:px-5"
-                  style={{ ["--i" as string]: 1 }}
-                >
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-[11px] font-semibold tracking-[0.14em] text-ink-3 uppercase">From</h2>
-                    {isProformaLike && (
-                      <button
-                        type="button"
-                        onClick={() => setFromOpen((o) => !o)}
-                        aria-expanded={fromOpen}
-                        className="press ml-auto inline-flex h-7 items-center gap-1 rounded-full border border-border px-2.5 text-xs text-ink-2 hover:border-border-strong hover:text-ink"
-                      >
-                        <Pencil className="size-3 stroke-[1.75]" aria-hidden /> Edit override
-                      </button>
-                    )}
-                  </div>
-                  <div className="mt-3 flex items-start gap-3">
-                    <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft font-heading text-sm font-semibold text-accent">
-                      {(effectiveSeller.business_name || "Y").slice(0, 2).toUpperCase()}
-                    </span>
-                    <div className="min-w-0 flex-1 text-sm text-ink-2">
-                      <p className="truncate font-medium text-ink">{effectiveSeller.business_name || "Your business name"}</p>
-                      <p className="truncate">{[seller.address_line1, seller.city, seller.pincode].filter(Boolean).join(", ") || "No address yet"}</p>
-                      {seller.state_code && <p className="truncate">{stateLabel(seller.state_code)}</p>}
-                      {(seller.gstin || seller.pan) && (
-                        <p className="truncate font-mono text-xs">{[seller.gstin && `GSTIN ${seller.gstin}`, seller.pan && `PAN ${seller.pan}`].filter(Boolean).join(" · ")}</p>
-                      )}
-                    </div>
-                  </div>
-                  {status === "draft" ? (
-                    <Link href="/settings" className="mt-3 inline-block text-xs text-accent hover:underline">
-                      Edit business details in Settings
-                    </Link>
-                  ) : (
-                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <p className="text-caption">Saved with this invoice.</p>
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
-                        onClick={() => {
-                          setSeller(profileSeller);
-                          setRefreshSeller(true);
-                          toast.success("Details refreshed from your profile. Save to keep them.");
-                        }}
-                      >
-                        <RefreshCw className="size-3 stroke-[1.5]" aria-hidden /> Refresh from profile
-                      </button>
-                    </div>
-                  )}
-                  {/* Proforma overrides: always mounted so the fields stay registered; shown inline on demand. */}
-                  <div
-                    inert={!(fromOpen && isProformaLike)}
-                    className={cn(
-                      "grid transition-[grid-template-rows,opacity] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
-                      fromOpen && isProformaLike ? "mt-4 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
-                    )}
-                  >
-                    <div className="overflow-hidden">
-                      <div className="rounded-xl border border-border bg-bg p-3">
-                        <SectionVariantContext.Provider value="bare">
-                          <DetailsCard
-                            part="proforma"
-                            gstStatus={seller.gst_status ?? "unregistered"}
-                            isNew={!id}
-                            onPlaceOfSupplyTouched={() => {
-                              posTouched.current = true;
-                            }}
-                          />
-                        </SectionVariantContext.Provider>
-                      </div>
-                    </div>
-                  </div>
-                </section>
-                <div className="rise-in" style={{ ["--i" as string]: 2 }}>
-                  <BillTo clients={clients} taxInvoice={values.doc_type === "tax_invoice"} onClientState={onClientState} />
+              {/* Proforma Corporate: every proforma field and per-invoice override, right under the details */}
+              {isProformaLike && (
+                <div className="rise-in">
+                  <DetailsCard
+                    part="proforma"
+                    gstStatus={seller.gst_status ?? "unregistered"}
+                    isNew={!id}
+                    onPlaceOfSupplyTouched={() => {
+                      posTouched.current = true;
+                    }}
+                  />
                 </div>
-              </div>
+              )}
 
+              {/* From: one full-width row */}
+              <section
+                id="from"
+                className="rise-in flex scroll-mt-28 flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-border bg-surface px-4 py-3.5 md:px-5"
+                style={{ ["--i" as string]: 1 }}
+              >
+                <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft font-heading text-sm font-semibold text-accent">
+                  {(effectiveSeller.business_name || "Y").slice(0, 2).toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1 text-sm">
+                  <p className="flex min-w-0 items-baseline gap-2">
+                    <span className="shrink-0 text-[11px] font-semibold tracking-[0.14em] text-ink-3 uppercase">From</span>
+                    <span className="truncate font-medium text-ink">{effectiveSeller.business_name || "Your business name"}</span>
+                  </p>
+                  <p className="truncate text-ink-3">
+                    {[
+                      [seller.address_line1, seller.city, seller.pincode].filter(Boolean).join(", ") || "No address yet",
+                      seller.state_code && stateLabel(seller.state_code),
+                      seller.gstin ? `GSTIN ${seller.gstin}` : seller.pan ? `PAN ${seller.pan}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+                {status === "draft" ? (
+                  <Link href="/settings" className="shrink-0 text-xs font-medium text-accent hover:underline">
+                    Edit in Settings
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-accent hover:underline"
+                    onClick={() => {
+                      setSeller(profileSeller);
+                      setRefreshSeller(true);
+                      toast.success("Details refreshed from your profile. Save to keep them.");
+                    }}
+                  >
+                    <RefreshCw className="size-3 stroke-[1.5]" aria-hidden /> Refresh from profile
+                  </button>
+                )}
+              </section>
+
+              {/* Bill to: full width under From */}
+              <div className="rise-in" style={{ ["--i" as string]: 2 }}>
+                <BillTo clients={clients} taxInvoice={values.doc_type === "tax_invoice"} onClientState={onClientState} />
+              </div>
               {/* Items, always open, with the running summary right under it */}
               <div className="rise-in" style={{ ["--i" as string]: 3 }}>
                 <ItemsTable items={items} canTax={canTax} calc={calc} defaultGst={canTax ? defaultGst : 0} />

@@ -61,19 +61,21 @@ export function DetailsCard({
   const r = register;
   const numErr = numberError ?? (number ? invoiceNumberError(number) : null);
   const show = (p: "meta" | "tax" | "ship" | "proforma") => part === "all" || part === p;
-  // The reference date sits with the dates when proforma, otherwise with the reference number.
-  const refInMeta = part !== "all" && proformaLike(isProforma, templateId);
+  // Redesigned layout: on a proforma, Reference / Reference date / PI No. live in the proforma card.
+  const split = part !== "all";
+  const pf = proformaLike(isProforma, templateId);
+  const refInProformaCard = split && pf;
   const SECTION = {
     all: { id: "details", title: "Invoice details" },
     meta: { id: "details", title: "Invoice details" },
     tax: { id: "details-tax", title: "Tax & reference" },
     ship: { id: "details-ship", title: "Delivery address" },
-    proforma: { id: "details-proforma", title: "Proforma overrides" },
+    proforma: { id: "details-proforma", title: "Proforma Corporate details & overrides" },
   }[part];
 
   return (
     <Section id={SECTION.id} title={SECTION.title} summary={`${number || "New"} · ${formatDate(issue)}`}>
-      <div className={cn("grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2", part === "meta" && "xl:grid-cols-3")}>
+      <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
         {show("meta") && (
           <>
         <Field label="Document type" htmlFor="doc_type" badge="required">
@@ -117,7 +119,7 @@ export function DetailsCard({
         <Field label={isProforma || templateId === "proforma-corporate" ? "Proforma Date" : "Issue date"} htmlFor="issue_date" badge="required">
           <Input id="issue_date" type="date" {...r("issue_date")} />
         </Field>
-        {(isProforma || templateId === "proforma-corporate") && (
+        {pf && !split && (
           <Field label="PI No." htmlFor="top-pi-no" badge="optional">
             <Input id="top-pi-no" className="font-mono" placeholder="PI-26-27/018" {...r("seller_override.pi_number")} />
           </Field>
@@ -148,11 +150,6 @@ export function DetailsCard({
             );
           })}
         </div>
-        {refInMeta && (
-          <Field label="Reference date" htmlFor="reference_date" badge="optional">
-            <Input id="reference_date" type="date" {...r("reference_date")} />
-          </Field>
-        )}
           </>
         )}
         {show("tax") && (
@@ -173,13 +170,15 @@ export function DetailsCard({
             ))}
           </Select>
         </Field>
-        <Field label={isProforma || templateId === "proforma-corporate" ? "Reference Tax Invoice No." : "PO / reference no."} htmlFor="reference" badge="optional">
-          <Input id="reference" placeholder="26-27/018" {...r("reference")} />
-        </Field>
-        {!refInMeta && (
-          <Field label="Reference date" htmlFor="reference_date" badge="optional">
-            <Input id="reference_date" type="date" {...r("reference_date")} />
-          </Field>
+        {!refInProformaCard && (
+          <>
+            <Field label={pf ? "Reference Tax Invoice No." : "PO / reference no."} htmlFor="reference" badge="optional">
+              <Input id="reference" placeholder="26-27/018" {...r("reference")} />
+            </Field>
+            <Field label="Reference date" htmlFor="reference_date" badge="optional">
+              <Input id="reference_date" type="date" {...r("reference_date")} />
+            </Field>
+          </>
         )}
         <div className="sm:col-span-2">
           <Switch
@@ -236,7 +235,40 @@ export function DetailsCard({
         )}
           </>
         )}
-        {show("proforma") && (
+        {show("proforma") && split && pf && (
+          <>
+            <Field label="Reference Tax Invoice No." htmlFor="reference" badge="optional">
+              <Input id="reference" placeholder="26-27/018" {...r("reference")} />
+            </Field>
+            <Field label="Reference Date" htmlFor="reference_date" badge="optional">
+              <Input id="reference_date" type="date" {...r("reference_date")} />
+            </Field>
+            <Field label="PI No." htmlFor="so-pi" badge="optional">
+              <Input id="so-pi" className="font-mono" placeholder="PI-26-27/018" {...r("seller_override.pi_number")} />
+            </Field>
+            <Field label="Invoice No. (on the proforma)" htmlFor="so-inv-no" badge="optional">
+              <Input id="so-inv-no" className="font-mono" placeholder="28" {...r("seller_override.proforma_invoice_no")} />
+            </Field>
+            <div className="sm:col-span-2">
+              <Switch
+                label="Show company stamp sub-name"
+                description="Adds a bold company name line below “For <Supplier>”."
+                {...r("seller_override.show_stamp_name")}
+              />
+            </div>
+            <Field label="Supplier / Business Name" htmlFor="so-name" badge="optional">
+              <Input id="so-name" placeholder="TOBC ENTERTAINMENT (OPC) PRIVATE LIMITED" {...r("seller_override.business_name")} />
+            </Field>
+            <Field label="Company Stamp / Sub-Name" htmlFor="so-stamp" badge="optional">
+              <Input id="so-stamp" placeholder="TOBC ENTERTAINMENT (OPC) PRIVATE LIMITED" {...r("seller_override.company_stamp")} />
+            </Field>
+            <Field label="Signatory Designation" htmlFor="so-desig" badge="optional">
+              <Input id="so-desig" placeholder="DIRECTOR" {...r("seller_override.signatory_designation")} />
+            </Field>
+            <p className="self-end pb-2 text-xs text-ink-3">Blank fields use your Settings profile. These apply to this invoice only.</p>
+          </>
+        )}
+        {show("proforma") && !split && (
           <>
         {(templateId === "proforma-corporate" || isProforma) && (
           <div className="sm:col-span-2">
