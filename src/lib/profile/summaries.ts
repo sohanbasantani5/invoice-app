@@ -5,7 +5,7 @@ import { summarize, type BusinessProfileRow, type ProfileSummary } from "./mappi
 type Storage = { storage: { from: (b: string) => { createSignedUrl: (p: string, s: number) => Promise<{ data: { signedUrl: string } | null }> } } };
 
 /** Profiles for the switcher, with a short-lived logo URL for each profile that shows one. */
-export async function profileSummaries(db: Storage, profiles: BusinessProfileRow[]): Promise<ProfileSummary[]> {
+export async function profileSummaries(db: Storage, profiles: (BusinessProfileRow & { owner_email?: string | null })[]): Promise<ProfileSummary[]> {
   return Promise.all(
     profiles.map(async (p) => {
       let logo: string | null = null;

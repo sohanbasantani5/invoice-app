@@ -37,10 +37,12 @@ export function Sidebar({
   businessName,
   profiles = [],
   activeProfileId = null,
+  currentUserId = null,
 }: {
   businessName: string;
   profiles?: ProfileSummary[];
   activeProfileId?: string | null;
+  currentUserId?: string | null;
 }) {
   const pathname = usePathname();
   const collapsed = useSyncExternalStore(subscribe, readCollapsed, () => false);
@@ -58,7 +60,7 @@ export function Sidebar({
     >
       {profiles.length > 0 ? (
         <div className="mb-5">
-          <SidebarProfileSwitcher profiles={profiles} activeId={activeProfileId} collapsed={collapsed} />
+          <SidebarProfileSwitcher profiles={profiles} activeId={activeProfileId} currentUserId={currentUserId} collapsed={collapsed} />
         </div>
       ) : (
         <div className={cn("mb-5 flex items-center gap-2 px-1", collapsed && "justify-center px-0")}>

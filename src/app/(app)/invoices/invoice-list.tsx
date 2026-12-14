@@ -144,9 +144,9 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
           <Send aria-hidden /> Mark as sent
         </MenuItem>
       )}
-      {(inv.status === "sent" || inv.status === "partially_paid") && (
+      {inv.status !== "cancelled" && (
         <MenuItem onClick={() => setPaying(inv)}>
-          <IndianRupee aria-hidden /> Mark as paid
+          <IndianRupee aria-hidden /> Record / Edit payment
         </MenuItem>
       )}
       {inv.status !== "draft" && inv.status !== "cancelled" && (

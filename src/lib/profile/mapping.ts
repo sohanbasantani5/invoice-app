@@ -56,6 +56,9 @@ export type ProfileSummary = {
   logoUrl: string | null;
   defaultTemplateId: string;
   invoicePrefix: string;
+  /** Login this profile belongs to (a linked login when it differs from the signed-in user). */
+  ownerUserId: string;
+  ownerEmail: string | null;
 };
 
 /** Scope applied to invoices / clients / items. The default profile also sees rows saved before profiles existed. */
@@ -159,7 +162,7 @@ export function overlayProfile(legacy: ProfileRow, bp: BusinessProfileRow): Prof
   return out as ProfileRow;
 }
 
-export function summarize(bp: BusinessProfileRow, logoUrl: string | null = null): ProfileSummary {
+export function summarize(bp: BusinessProfileRow & { owner_email?: string | null }, logoUrl: string | null = null): ProfileSummary {
   return {
     id: bp.id,
     label: bp.profile_label,
@@ -169,6 +172,8 @@ export function summarize(bp: BusinessProfileRow, logoUrl: string | null = null)
     logoUrl,
     defaultTemplateId: bp.default_template_id || "default",
     invoicePrefix: bp.invoice_prefix || "INV",
+    ownerUserId: bp.user_id,
+    ownerEmail: bp.owner_email ?? null,
   };
 }
 

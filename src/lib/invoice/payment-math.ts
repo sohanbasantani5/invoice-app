@@ -70,3 +70,23 @@ export function buildPaymentInsert(args: {
     reference: args.reference?.trim() || null,
   };
 }
+
+/**
+ * "Correct total received": replace every payment on an invoice with one row for the corrected cash
+ * amount. TDS already recorded on those payments is carried onto the new row so it isn't lost.
+ * Returns null when the corrected amount is zero (all payments are simply removed).
+ */
+export function receivedAdjustmentRow(
+  payments: { amount_paise: number; tds_paise: number; tds_rate: number; method?: string | null }[],
+  targetPaise: number,
+): { amountPaise: number; tdsPaise: number; tdsRate: number; method: string | null } | null {
+  if (!(targetPaise > 0)) return null;
+  const tdsPaise = payments.reduce((s, p) => s + Math.max(0, Number(p.tds_paise) || 0), 0);
+  const withTds = [...payments].reverse().find((p) => Number(p.tds_paise) > 0);
+  return {
+    amountPaise: Math.round(targetPaise),
+    tdsPaise,
+    tdsRate: tdsPaise > 0 ? Number(withTds?.tds_rate) || 0 : 0,
+    method: payments.length ? (payments[payments.length - 1].method ?? null) : null,
+  };
+}

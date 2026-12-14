@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 import { Field, Input, Select, Switch } from "@/components/ui/field";
 import { Section } from "./section";
@@ -10,6 +11,7 @@ import { STATES } from "@/lib/india/states";
 import { invoiceNumberError } from "@/lib/validation/india";
 import { addDaysISO, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { isProformaInvoice, proformaNotesFor } from "@/lib/invoice/proforma-notes";
 
 export function DetailsCard({
   gstStatus,
@@ -22,12 +24,24 @@ export function DetailsCard({
   onPlaceOfSupplyTouched: () => void;
   isNew: boolean;
 }) {
-  const { register, setValue, control } = useFormContext<InvoiceFormValues>();
+  const { register, setValue, getValues, control } = useFormContext<InvoiceFormValues>();
   const [docType, isProforma, templateId, number, autoNumber, issue, due, pos, lines, ship] = useWatch({
     control,
     name: ["doc_type", "is_proforma", "template_id", "invoice_number", "auto_number", "issue_date", "due_date", "place_of_supply_code", "lines", "ship_to_enabled"],
   });
   const taxInvoice = docType === "tax_invoice";
+
+  // Becoming a proforma (template, document type or the switch) fills in the proforma notes,
+  // unless the user already wrote their own. A new invoice that starts as proforma gets them too.
+  const proforma = isProformaInvoice({ is_proforma: isProforma, template_id: templateId });
+  const wasProforma = useRef<boolean | null>(null);
+  useEffect(() => {
+    const before = wasProforma.current;
+    wasProforma.current = proforma;
+    if (!proforma || before === true || (before === null && !isNew)) return;
+    const next = proformaNotesFor(getValues("notes"));
+    if (next !== null) setValue("notes", next, { shouldDirty: true });
+  }, [proforma, isNew, getValues, setValue]);
   const rates = (lines ?? []).filter((l) => l.name?.trim()).map((l) => Number(l.gst_rate) || 0);
   const chips = [
     { label: "On receipt", days: 0 },

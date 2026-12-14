@@ -7,10 +7,11 @@ import { invoiceFormSchema, paymentSchema, type InvoiceFormValues } from "@/lib/
 import { calcDocument, formToDocument, sellerFromProfile } from "@/lib/invoice/document";
 import { financialYear, formatInvoiceNumber } from "@/lib/invoice/numbering";
 import type { SellerSnapshot } from "@/lib/invoice/types";
-import type { ClientRow, InvoiceItemRow, InvoiceRow, InvoiceStatus, Json } from "@/types/database";
+import type { ClientRow, InvoiceItemRow, InvoiceRow, InvoiceStatus, Json, PaymentRow } from "@/types/database";
 import { parseRupeesToPaise, todayISO } from "@/lib/format";
 import { lastPaymentMethod } from "@/lib/invoice/load";
-import { buildPaymentInsert } from "@/lib/invoice/payment-math";
+import { buildPaymentInsert, receivedAdjustmentRow } from "@/lib/invoice/payment-math";
+import { getPool } from "@/lib/db/pool";
 import { normalizeSellerOverride } from "@/lib/invoice/seller-override";
 import { reserveInvoiceSequence } from "@/lib/profile/active-profile";
 import { createDbClient } from "@/lib/db/client";
@@ -465,6 +466,8 @@ export async function addPayment(input: z.input<typeof paymentSchema>): Promise<
     }),
   );
   if (error) return { ok: false, error: error.message };
+  // A draft that receives a payment counts as sent (the trigger moves it to partially paid / paid).
+  await supabase.from("invoices").update({ sent_at: new Date().toISOString() }).eq("id", parsed.data.invoice_id).eq("sent_at", null);
   refresh();
   return { ok: true };
 }
@@ -492,4 +495,99 @@ export async function uploadInvoicePdf(
   const res = await db.storage.from("invoice-pdfs").upload(path, bytes, { upsert: true, contentType: "application/pdf" });
   if (res.error) return { ok: false, error: res.error.message };
   return { ok: true, url: res.data?.url || res.data?.path };
+}
+
+export type PaymentSummary = {
+  ok: true;
+  invoice: { id: string; number: string; status: InvoiceStatus; totalPaise: number; tdsPaise: number; receivedPaise: number; taxablePaise: number };
+  payments: PaymentRow[];
+};
+
+/** Invoice totals and its payments, for the list's "Record / Edit payment" dialog. */
+export async function getInvoicePayments(invoiceId: string): Promise<PaymentSummary | { ok: false; error: string }> {
+  if (!uuid.safeParse(invoiceId).success) return { ok: false, error: "Invalid invoice." };
+  const { supabase, user } = await getUser();
+  if (!user) return { ok: false, error: "Please sign in again." };
+  const [{ data: inv }, { data: payments }] = await Promise.all([
+    supabase
+      .from("invoices")
+      .select("id, invoice_number, status, total_paise, tds_paise, amount_paid_paise, taxable_paise")
+      .eq("id", invoiceId)
+      .maybeSingle(),
+    supabase.from("payments").select("*").eq("invoice_id", invoiceId).order("paid_on"),
+  ]);
+  if (!inv) return { ok: false, error: "This invoice no longer exists." };
+  return {
+    ok: true,
+    invoice: {
+      id: inv.id,
+      number: inv.invoice_number,
+      status: inv.status,
+      totalPaise: Number(inv.total_paise),
+      tdsPaise: Number(inv.tds_paise),
+      receivedPaise: Number(inv.amount_paid_paise),
+      taxablePaise: Number(inv.taxable_paise),
+    },
+    payments: (payments ?? []) as PaymentRow[],
+  };
+}
+
+const adjustSchema = z.object({
+  invoice_id: z.uuid(),
+  amount: z.string().max(20),
+  paid_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+});
+
+/**
+ * Correct the total received on an invoice (e.g. it was marked paid for ₹4,900 instead of ₹2,500).
+ * Replaces its payments with one row for the corrected amount, in one transaction; the payments
+ * trigger then recomputes received, balance and status (paid / partially paid / back to sent).
+ */
+export async function setReceivedAmount(input: z.input<typeof adjustSchema>): Promise<SimpleResult> {
+  const parsed = adjustSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Check the amount." };
+  const target = parseRupeesToPaise(parsed.data.amount.trim() || "0");
+  if (target === null || target < 0) return { ok: false, error: "Enter the amount actually received (0 or more)." };
+  const { supabase, user } = await getUser();
+  if (!user) return { ok: false, error: "Please sign in again." };
+
+  // Ownership (user + active profile) is checked by the scoped client.
+  const { data: inv } = await supabase.from("invoices").select("id, status, sent_at").eq("id", parsed.data.invoice_id).maybeSingle();
+  if (!inv) return { ok: false, error: "This invoice no longer exists." };
+  if (inv.status === "cancelled") return { ok: false, error: "Cancelled invoices are read-only. Change the status to reopen it." };
+  const { data: existing } = await supabase.from("payments").select("*").eq("invoice_id", inv.id).order("created_at");
+  const row = receivedAdjustmentRow((existing ?? []) as PaymentRow[], target);
+
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("DELETE FROM public.payments WHERE invoice_id = $1 AND user_id::text = $2", [inv.id, user.id]);
+    if (row) {
+      const p = buildPaymentInsert({
+        invoiceId: inv.id,
+        userId: user.id,
+        amountPaise: row.amountPaise,
+        tdsPaise: row.tdsPaise,
+        tdsRate: row.tdsRate,
+        paidOn: parsed.data.paid_on || todayISO(),
+        method: row.method ?? (await lastPaymentMethod(supabase)),
+        reference: "Corrected total received",
+      });
+      await client.query(
+        `INSERT INTO public.payments (invoice_id, user_id, amount_paise, tds_paise, tds_rate, paid_on, method, reference)
+         VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8)`,
+        [p.invoice_id, p.user_id, p.amount_paise, p.tds_paise, p.tds_rate, p.paid_on, p.method, p.reference],
+      );
+      // A draft that has been paid counts as sent.
+      await client.query("UPDATE public.invoices SET sent_at = now() WHERE id = $1 AND sent_at IS NULL", [inv.id]);
+    }
+    await client.query("COMMIT");
+  } catch (err: unknown) {
+    await client.query("ROLLBACK").catch(() => {});
+    return { ok: false, error: "Couldn't update the payment. " + ((err as Error)?.message ?? "") };
+  } finally {
+    client.release();
+  }
+  refresh();
+  return { ok: true };
 }

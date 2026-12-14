@@ -11,7 +11,7 @@ import { getPool } from "@/lib/db/pool";
 import { checkGstin, normalizeCode } from "@/lib/validation/india";
 import { stateName } from "@/lib/india/states";
 import { listProfiles, writeBusinessProfile } from "@/lib/profile/active-profile";
-import { ACTIVE_PROFILE_COOKIE, derivePrefix, type BusinessProfileRow } from "@/lib/profile/mapping";
+import { ACTIVE_PROFILE_COOKIE, derivePrefix, legacyFromBusiness, type BusinessProfileRow } from "@/lib/profile/mapping";
 
 export type ProfileActionResult = { ok: true; id: string } | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
@@ -132,6 +132,57 @@ export async function createBusinessProfile(input: CreateProfileInput): Promise<
     if (code === "42P01") return { ok: false, error: "Profiles aren't set up on the database yet." };
     return { ok: false, error: "Couldn't create the profile. " + ((err as Error)?.message ?? "") };
   }
+}
+
+/**
+ * Delete one of the user's profiles. Its invoices, clients and items move to the remaining default
+ * profile first, so nothing is lost; if it was the default, the oldest remaining profile becomes the
+ * default (and the legacy settings row is synced to it). The user always keeps at least one profile.
+ */
+export async function deleteBusinessProfile(profileId: string): Promise<ProfileActionResult> {
+  const { user, allProfiles } = await getSession();
+  if (!user) return { ok: false, error: "Your session expired. Please sign in again." };
+  const doomed = uuid.safeParse(profileId).success ? allProfiles.find((p) => p.id === profileId) : undefined;
+  if (!doomed) return { ok: false, error: "That profile isn't on your account." };
+  if (allProfiles.length <= 1) return { ok: false, error: "You must keep at least one profile." };
+
+  const rest = allProfiles.filter((p) => p.id !== profileId);
+  const fallback = rest.find((p) => p.is_default) ?? [...rest].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))[0];
+
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    if (doomed.is_default) {
+      // One default per user (unique index): clear the old one before promoting the fallback.
+      await client.query("UPDATE public.business_profiles SET is_default = false WHERE id = $1 AND user_id = $2", [doomed.id, user.id]);
+      await client.query("UPDATE public.business_profiles SET is_default = true WHERE id = $1 AND user_id = $2", [fallback.id, user.id]);
+    }
+    for (const table of ["invoices", "clients", "items"]) {
+      await client.query(`UPDATE public.${table} SET profile_id = $1 WHERE profile_id = $2 AND user_id::text = $3`, [fallback.id, doomed.id, user.id]);
+    }
+    const del = await client.query("DELETE FROM public.business_profiles WHERE id = $1 AND user_id = $2", [doomed.id, user.id]);
+    if (del.rowCount !== 1) throw new Error("Profile not found.");
+    if (doomed.is_default) {
+      const legacy = legacyFromBusiness(fallback);
+      const keys = Object.keys(legacy);
+      if (keys.length) {
+        await client.query(
+          `UPDATE public.profiles SET ${keys.map((k, i) => `"${k}" = $${i + 1}`).join(", ")} WHERE user_id::text = $${keys.length + 1}`,
+          [...keys.map((k) => legacy[k as keyof typeof legacy]), user.id],
+        );
+      }
+    }
+    await client.query("COMMIT");
+  } catch (err: unknown) {
+    await client.query("ROLLBACK").catch(() => {});
+    return { ok: false, error: "Couldn't delete the profile. " + ((err as Error)?.message ?? "") };
+  } finally {
+    client.release();
+  }
+
+  await setActiveCookie(fallback.id);
+  revalidatePath("/", "layout");
+  return { ok: true, id: fallback.id };
 }
 
 /** Rename a profile or change its default template / invoice prefix (any of the user's profiles). */

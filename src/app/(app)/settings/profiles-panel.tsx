@@ -2,14 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
 import { ProfileAvatar } from "@/components/shell/profile-switcher";
 import { AddProfileDialog } from "@/components/shell/add-profile-dialog";
-import { switchBusinessProfile, updateBusinessProfile } from "@/lib/actions/business-profiles";
+import { deleteBusinessProfile, switchBusinessProfile, updateBusinessProfile } from "@/lib/actions/business-profiles";
 import type { ProfileSummary } from "@/lib/profile/mapping";
 
 const TEMPLATE_NAMES: Record<string, string> = { default: "Classic", "proforma-corporate": "Proforma Corporate" };
@@ -19,6 +19,8 @@ export function ProfilesPanel({ profiles, activeId }: { profiles: ProfileSummary
   const router = useRouter();
   const [editing, setEditing] = useState<ProfileSummary | null>(null);
   const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<ProfileSummary | null>(null);
+  const [confirmText, setConfirmText] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
 
@@ -27,6 +29,21 @@ export function ProfilesPanel({ profiles, activeId }: { profiles: ProfileSummary
       const res = await switchBusinessProfile(p.id);
       if (!res.ok) return void toast.error(res.error);
       toast.success(`Switched to ${p.label}. The settings below are now ${p.label}'s.`);
+      router.refresh();
+    });
+  }
+
+  const fallbackLabel = (doomed: ProfileSummary) => (profiles.find((p) => p.id !== doomed.id && p.isDefault) ?? profiles.find((p) => p.id !== doomed.id))?.label ?? "another profile";
+
+  function remove() {
+    if (!removing) return;
+    const doomed = removing;
+    start(async () => {
+      const res = await deleteBusinessProfile(doomed.id);
+      if (!res.ok) return void toast.error(res.error);
+      setRemoving(null);
+      setConfirmText("");
+      toast.success(`Deleted ${doomed.label}. Its invoices, clients and items moved to ${fallbackLabel(doomed)}.`);
       router.refresh();
     });
   }
@@ -80,6 +97,20 @@ export function ProfilesPanel({ profiles, activeId }: { profiles: ProfileSummary
               <Button size="icon-sm" variant="ghost" aria-label={`Edit ${p.label}`} onClick={() => setEditing(p)}>
                 <Pencil aria-hidden />
               </Button>
+              {!p.isDefault && profiles.length > 1 && (
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  className="hover:text-danger"
+                  aria-label={`Delete ${p.label}`}
+                  onClick={() => {
+                    setConfirmText("");
+                    setRemoving(p);
+                  }}
+                >
+                  <Trash2 aria-hidden />
+                </Button>
+              )}
             </li>
           );
         })}
@@ -127,6 +158,40 @@ export function ProfilesPanel({ profiles, activeId }: { profiles: ProfileSummary
               </Button>
               <Button type="submit" disabled={pending}>
                 {pending ? "Saving…" : "Save"}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Dialog>
+      <Dialog
+        open={!!removing}
+        onOpenChange={(o) => {
+          if (!o) setRemoving(null);
+        }}
+        title={removing ? `Delete ${removing.label}?` : "Delete profile?"}
+        description={
+          removing
+            ? `Its invoices, clients and items are kept and moved to ${fallbackLabel(removing)}. Its own logo, signature, bank details and numbering settings are removed.`
+            : undefined
+        }
+      >
+        {removing && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (confirmText.trim() === removing.label) remove();
+            }}
+            className="flex flex-col gap-4"
+          >
+            <Field label={`Type ${removing.label} to confirm`} htmlFor="dp-confirm">
+              <Input id="dp-confirm" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoComplete="off" />
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setRemoving(null)} disabled={pending}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="destructive" disabled={pending || confirmText.trim() !== removing.label}>
+                {pending ? "Deleting…" : "Delete profile"}
               </Button>
             </div>
           </form>

@@ -175,6 +175,8 @@ describe("business profile mapping", () => {
       logoUrl: "/api/branding?url=x",
       defaultTemplateId: "proforma-corporate",
       invoicePrefix: "TOBC",
+      ownerUserId: legacy.user_id,
+      ownerEmail: null,
     });
   });
 

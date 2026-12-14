@@ -5,6 +5,7 @@ import { sendMail } from "./mail";
 import { resolveAuthBaseUrl, resolveTrustedOrigins } from "./base-url";
 import { hashPassword, verifyPassword } from "./password";
 import { normalizeCredentialAccount } from "./credential";
+import { accountLinks } from "./account-links-plugin";
 
 const pool = getPool();
 
@@ -52,6 +53,7 @@ export const auth = betterAuth({
     },
   },
   plugins: [
+    accountLinks(),
     magicLink({
       async sendMagicLink({ email, url }) {
         await sendMail({
