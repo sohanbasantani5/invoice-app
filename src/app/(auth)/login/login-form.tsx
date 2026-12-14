@@ -70,10 +70,15 @@ export function LoginForm({
     setError(undefined);
     setPending(true);
     try {
-      await authClient.signIn.social({
+      // Relative callback: Better Auth resolves it against its canonical baseURL.
+      const { error: socialError } = await authClient.signIn.social({
         provider: "google",
-        callbackURL: next,
+        callbackURL: next || "/dashboard",
       });
+      if (socialError) {
+        setPending(false);
+        setError(friendly(socialError.message || "Failed to sign in with Google"));
+      }
     } catch (err: unknown) {
       setPending(false);
       setError(friendly(err instanceof Error ? err.message : "Failed to sign in with Google"));

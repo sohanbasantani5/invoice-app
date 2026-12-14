@@ -2,23 +2,11 @@ import { betterAuth } from "better-auth";
 import { magicLink } from "better-auth/plugins";
 import { getPool } from "@/lib/db/pool";
 import { sendMail } from "./mail";
-import bcrypt from "bcryptjs";
+import { resolveAuthBaseUrl, resolveTrustedOrigins } from "./base-url";
+import { hashPassword, verifyPassword } from "./password";
+import { normalizeCredentialAccount } from "./credential";
 
 const pool = getPool();
-
-function getBaseUrl(): string {
-  const raw = process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_SITE_URL || "";
-  const cleaned = raw.split("#")[0].trim().replace(/^[\"']|[\"']$/g, "").trim();
-  if (cleaned) {
-    try {
-      new URL(cleaned);
-      return cleaned;
-    } catch {
-      // invalid URL fallback
-    }
-  }
-  return "https://invoice-app-sohan.vercel.app";
-}
 
 function getSecret(): string {
   const raw = process.env.BETTER_AUTH_SECRET || "";
@@ -26,7 +14,8 @@ function getSecret(): string {
   return cleaned || "sohan_invoice_master_secure_key_2026_xYz98";
 }
 
-const baseUrl = getBaseUrl();
+// Canonical origin, never a preview deployment URL (see base-url.ts).
+const baseUrl = resolveAuthBaseUrl();
 
 export const auth = betterAuth({
   database: pool,
@@ -36,19 +25,16 @@ export const auth = betterAuth({
     enabled: true,
     requireEmailVerification: false,
     password: {
-      hash: (password: string) => bcrypt.hash(password, 12),
-      // Migrated users may carry legacy bcrypt hashes (from Supabase or an earlier bridge) in the
-      // credential account. bcrypt.compare verifies any bcrypt hash; we guard against a missing or
-      // malformed stored hash so a user without a password set gets a clean "wrong credentials"
-      // result instead of a 500. (bcryptjs has no async race: `compare` never rejects on a bad hash.)
-      verify: async ({ hash, password }: { hash: string; password: string }) => {
-        if (!hash || typeof hash !== "string" || hash.length === 0) return false;
-        try {
-          return await bcrypt.compare(password, hash);
-        } catch {
-          return false;
-        }
-      },
+      // New hashes: Better Auth scrypt. Existing bcrypt hashes keep verifying (password.ts).
+      hash: hashPassword,
+      verify: verifyPassword,
+    },
+    // Better Auth creates the credential row when a Google / magic-link user had none, or updates it.
+    // Then leave exactly one clean row (accountId = user id, no stale duplicates) so the new
+    // password works on /login straight away. A throw here makes the reset request fail visibly.
+    async onPasswordReset({ user }) {
+      const ok = await normalizeCredentialAccount(pool, user.id);
+      if (!ok) throw new Error("Your new password could not be saved. Please request a new reset link.");
     },
     async sendResetPassword({ user, url }) {
       await sendMail({
@@ -77,7 +63,7 @@ export const auth = betterAuth({
       },
     }),
   ],
-  trustedOrigins: [baseUrl, "http://localhost:3000"],
+  trustedOrigins: resolveTrustedOrigins(baseUrl),
   databaseHooks: {
     account: {
       create: {
