@@ -1,32 +1,74 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { FileText, Plus, UserPlus } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, FileText, Plus, UserPlus } from "lucide-react";
 import { getProfile, getUser } from "@/lib/auth/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { DashboardSkeleton } from "@/components/shell/skeletons";
-import { EmptyState } from "@/components/shell/empty-state";
 import { StatusPill } from "@/components/invoice/status-pill";
 import { MonthlyChart } from "./monthly-chart";
 import { financialYear, financialYearRange } from "@/lib/invoice/numbering";
 import { isOverdue } from "@/lib/invoice/overdue";
 import { formatDate, formatMoney, todayISO } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Dashboard" };
 
 const MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
 
-function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "danger" }) {
+const TONES = {
+  emerald: "bg-[#E3F3EA] text-[#14533C] dark:bg-[#173a2c] dark:text-[#7fd0ad]",
+  amber: "bg-[#FFF1DC] text-[#9A5B0B] dark:bg-[#3a2a12] dark:text-[#e5b062]",
+  rose: "bg-[#FDE7E7] text-[#B23A3A] dark:bg-[#3a1b1b] dark:text-[#ec8c8c]",
+} as const;
+
+/** Frosted-glass metric card with an Apple-style tinted icon squircle. */
+function MetricCard({
+  label,
+  value,
+  hint,
+  icon: Icon,
+  tone,
+  i,
+  progress,
+  danger,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  icon: typeof CheckCircle2;
+  tone: keyof typeof TONES;
+  i: number;
+  progress?: number;
+  danger?: boolean;
+}) {
   return (
-    <div className="border-l-2 border-border px-4 py-1 first:border-accent md:px-5">
-      <p className="text-label text-ink-3">{label}</p>
-      <p className={`tnum mt-2 font-heading text-[1.5rem] leading-tight font-semibold ${tone === "danger" ? "text-danger" : ""}`}>{value}</p>
-      {hint && <p className="mt-1 text-caption">{hint}</p>}
+    <div
+      className="rise-in lift flex flex-col rounded-2xl border border-white/90 bg-white/80 p-5 shadow-[0_4px_24px_rgba(15,23,42,0.04)] backdrop-blur-xl dark:border-white/[0.06] dark:bg-surface/80"
+      style={{ ["--i" as string]: i }}
+    >
+      <div className="flex items-center gap-3">
+        <span className={cn("grid size-9 place-items-center rounded-[11px]", TONES[tone])}>
+          <Icon className="size-[18px] stroke-[1.9]" aria-hidden />
+        </span>
+        <p className="text-sm font-medium text-ink-2">{label}</p>
+      </div>
+      <p className={cn("tnum mt-4 font-heading text-[1.625rem] leading-none font-semibold tracking-[-0.02em]", danger && "text-danger")}>{value}</p>
+      {progress !== undefined && (
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/[0.08]" role="img" aria-label={`${Math.round(progress)}% collected`}>
+          <div className="h-full rounded-full bg-gradient-to-r from-[#1D7A57] to-[#14533C]" style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} />
+        </div>
+      )}
+      {hint && <p className="mt-2 text-caption">{hint}</p>}
     </div>
   );
 }
 
+function monogram(name: string) {
+  const w = name.replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter(Boolean);
+  return w.length === 0 ? "?" : w.length === 1 ? w[0].slice(0, 2).toUpperCase() : (w[0][0] + w[1][0]).toUpperCase();
+}
 /** The numbers, chart and recent invoices. Streams in after the header so the page paints without waiting for these queries. */
 async function DashboardData({ supabase, today }: { supabase: Awaited<ReturnType<typeof getUser>>["supabase"]; today: string }) {
   const fy = financialYear(today);
@@ -64,63 +106,119 @@ async function DashboardData({ supabase, today }: { supabase: Awaited<ReturnType
   }
 
   const hasAny = (recent ?? []).length > 0;
+  const hasBilling = months.some((m) => m.paise > 0);
 
-  return !hasAny ? (
-        <EmptyState
-          icon={FileText}
-          text="Nothing billed yet. Create your first invoice and it will show up here."
-          action={
-            <Link href="/invoices/new" className={buttonVariants()}>
-              <Plus aria-hidden /> New invoice
-            </Link>
-          }
-        />
-  ) : (
-        <div className="flex flex-col gap-6">
-          <section aria-label="This financial year" className="grid grid-cols-2 gap-y-5 border-y border-border py-5 lg:grid-cols-4 lg:gap-y-0">
-            <Stat label="Invoiced this FY" value={formatMoney(invoiced)} hint={`${inr.length} invoice${inr.length === 1 ? "" : "s"}`} />
-            <Stat label="Received" value={formatMoney(received)} />
-            <Stat label="Outstanding" value={formatMoney(outstanding)} hint={`${(open ?? []).length} open`} />
-            <Stat
-              label="Overdue"
-              value={formatMoney(overdueAmount)}
-              hint={overdue.length ? `${overdue.length} invoice${overdue.length === 1 ? "" : "s"} past due` : "Nothing overdue"}
-              tone={overdue.length ? "danger" : undefined}
+  return (
+        <div className="flex flex-col gap-4">
+          <section aria-label="This financial year" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {/* Flagship revenue card */}
+            <div
+              className="rise-in relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#0D231C] via-[#133A2E] to-[#194E3E] p-6 text-white shadow-[0_12px_40px_rgba(13,35,28,0.28)] md:col-span-2 md:row-span-2"
+              style={{ ["--i" as string]: 0 }}
+            >
+              <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[22px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.10)]" />
+              <div aria-hidden className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-[#DDFB4B]/10 blur-3xl" />
+              <div className="relative flex h-full flex-col">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-medium text-white/70">Invoiced this FY</p>
+                  <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs text-white/85 ring-1 ring-white/15">
+                    {inr.length} invoice{inr.length === 1 ? "" : "s"}
+                  </span>
+                </div>
+                <p className="tnum mt-4 font-heading text-[2.75rem] leading-none font-semibold tracking-[-0.035em] sm:text-[3.25rem]">{formatMoney(invoiced)}</p>
+                <p className="mt-3 text-sm text-white/60">Financial year {fy}</p>
+                <div className="mt-auto flex flex-wrap gap-2 pt-8">
+                  <Link href="/invoices/new" className="press inline-flex h-11 items-center gap-2 rounded-full bg-[#DDFB4B] px-5 text-sm font-semibold text-[#0D231C] hover:bg-[#e6fc72]">
+                    <Plus className="size-4 stroke-[2.25]" aria-hidden /> New Invoice
+                  </Link>
+                  <Link href="/clients?new=1" className="press inline-flex h-11 items-center gap-2 rounded-full bg-white/10 px-5 text-sm font-medium text-white ring-1 ring-white/20 backdrop-blur hover:bg-white/15">
+                    <UserPlus className="size-4" aria-hidden /> Add Client
+                  </Link>
+                </div>
+              </div>
+            </div>
+            <MetricCard
+              label="Received"
+              value={formatMoney(received)}
+              icon={CheckCircle2}
+              tone="emerald"
+              i={1}
+              progress={invoiced > 0 ? (received / invoiced) * 100 : 0}
+              hint={invoiced > 0 ? `${Math.round((received / invoiced) * 100)}% of invoiced collected` : undefined}
             />
+            <MetricCard label="Outstanding" value={formatMoney(outstanding)} icon={Clock} tone="amber" i={2} hint={`${(open ?? []).length} open`} />
+            <div className="md:col-span-2 xl:col-span-2">
+              <MetricCard
+                label="Overdue"
+                value={formatMoney(overdueAmount)}
+                icon={AlertTriangle}
+                tone="rose"
+                i={3}
+                danger={overdue.length > 0}
+                hint={overdue.length ? `${overdue.length} invoice${overdue.length === 1 ? "" : "s"} past due` : "Nothing overdue"}
+              />
+            </div>
           </section>
 
-          <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
-            <section className="rounded-xl border border-border bg-surface p-4 md:p-5">
-              <h2 className="text-h3">Billed per month</h2>
+          <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+            <section
+              className="rise-in rounded-[22px] border border-white/90 bg-white/80 p-5 shadow-[0_4px_24px_rgba(15,23,42,0.04)] backdrop-blur-xl dark:border-white/[0.06] dark:bg-surface/80"
+              style={{ ["--i" as string]: 4 }}
+            >
+              <h2 className="font-heading text-[1.0625rem] font-semibold tracking-tight">Billed per month</h2>
               <p className="text-caption">April {fy.slice(0, 4)} – March 20{fy.slice(5, 7)}</p>
-              <MonthlyChart months={months} />
+              <MonthlyChart months={months} emptyCaption={hasBilling ? undefined : "Your monthly billing graph will fill in as you create invoices"} />
             </section>
 
-            <section className="rounded-xl border border-border bg-surface">
-              <div className="flex items-center justify-between px-4 pt-4 pb-2 md:px-5">
-                <h2 className="text-h3">Recent invoices</h2>
-                <Link href="/invoices" className="text-sm text-accent hover:underline">
+            <section
+              className="rise-in rounded-[22px] border border-white/90 bg-white/80 shadow-[0_4px_24px_rgba(15,23,42,0.04)] backdrop-blur-xl dark:border-white/[0.06] dark:bg-surface/80"
+              style={{ ["--i" as string]: 5 }}
+            >
+              <div className="flex items-center justify-between px-5 pt-5 pb-2">
+                <h2 className="font-heading text-[1.0625rem] font-semibold tracking-tight">Recent invoices</h2>
+                <Link href="/invoices" className="text-sm font-medium text-accent hover:underline">
                   View all
                 </Link>
               </div>
-              <ul>
-                {(recent ?? []).map((r) => (
-                  <li key={r.id} className="border-t border-border first:border-t-0">
-                    <Link href={`/invoices/${r.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2/60 md:px-5">
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{(r.buyer as { name?: string } | null)?.name || "—"}</p>
-                        <p className="truncate font-mono text-xs text-ink-3">
-                          {r.invoice_number} · {formatDate(r.issue_date)}
-                        </p>
-                      </div>
-                      <div className="flex flex-col items-end gap-1">
-                        <span className="tnum text-sm">{formatMoney(r.total_paise, r.currency)}</span>
-                        <StatusPill status={r.status} dueDate={r.due_date} />
-                      </div>
-                    </Link>
-                  </li>
-                ))}
+              {!hasAny ? (
+                <div className="flex flex-col items-center gap-4 px-6 pt-8 pb-10 text-center">
+                  <span className="grid size-12 place-items-center rounded-full bg-accent-soft text-accent">
+                    <FileText className="size-5 stroke-[1.5]" aria-hidden />
+                  </span>
+                  <p className="max-w-[16rem] text-sm text-ink-2">No invoices yet. Your latest ones will show up here.</p>
+                  <Link href="/invoices/new" className="press inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-sm font-medium text-bg hover:bg-ink/90">
+                    <Plus className="size-4 stroke-[2.25]" aria-hidden /> Create your first invoice
+                  </Link>
+                </div>
+              ) : (
+              <ul className="px-2 pb-2">
+                {(recent ?? []).map((r, n) => {
+                  const client = (r.buyer as { name?: string } | null)?.name || "—";
+                  return (
+                    <li key={r.id} className="rise-in" style={{ ["--i" as string]: 6 + n }}>
+                      <Link
+                        href={`/invoices/${r.id}`}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-accent/[0.05]"
+                      >
+                        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#E8F1FF] to-[#EBF7F1] text-xs font-semibold text-[#14533C] ring-1 ring-black/[0.04] dark:from-[#1d2a3a] dark:to-[#1a2e26] dark:text-[#7fd0ad]">
+                          {monogram(client)}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium">{client}</p>
+                          <p className="tnum truncate text-xs text-ink-3">
+                            {r.invoice_number} · {formatDate(r.issue_date)}
+                          </p>
+                        </div>
+                        <div className="flex flex-col items-end gap-1">
+                          <span className="tnum text-sm font-semibold">{formatMoney(r.total_paise, r.currency)}</span>
+                          <StatusPill status={r.status} dueDate={r.due_date} />
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
+              )}
             </section>
           </div>
         </div>
@@ -139,16 +237,6 @@ export default async function DashboardPage() {
       <PageHeader
         title={name ? `Hello, ${name.split(" ")[0]}` : "Dashboard"}
         description={`Financial year ${financialYear(today)}`}
-        actions={
-          <>
-            <Link href="/clients?new=1" className={buttonVariants({ variant: "secondary" })}>
-              <UserPlus aria-hidden /> Add client
-            </Link>
-            <Link href="/invoices/new" className={buttonVariants()}>
-              <Plus aria-hidden /> New invoice
-            </Link>
-          </>
-        }
       />
       <Suspense fallback={<DashboardSkeleton />}>
         <DashboardData supabase={supabase} today={today} />

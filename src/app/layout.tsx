@@ -1,18 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Instrument_Sans, JetBrains_Mono } from "next/font/google";
+import { Bricolage_Grotesque, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const instrument = Instrument_Sans({
+// UI body: Plus Jakarta Sans. Editorial headings: Bricolage Grotesque. Numbers and amounts: JetBrains Mono.
+// The CSS variable names stay --font-inter / --font-instrument so every existing utility keeps working.
+const inter = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const instrument = Bricolage_Grotesque({
   subsets: ["latin"],
-  weight: ["500", "600"],
+  weight: ["500", "600", "700"],
   variable: "--font-instrument",
   display: "swap",
 });
 const jetbrains = JetBrains_Mono({
   subsets: ["latin"],
-  weight: ["400"],
+  weight: ["400", "500"],
   variable: "--font-jetbrains",
   display: "swap",
 });

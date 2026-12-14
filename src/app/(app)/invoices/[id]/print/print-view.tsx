@@ -23,7 +23,7 @@ export function PrintView({ model, assets }: { model: PaperModel; assets: PaperA
           Close
         </Button>
       </div>
-      <div className="print-root mx-auto mb-8 w-fit shadow-float print:m-0 print:shadow-none">
+      <div className="print-root invoice-paper-scope mx-auto mb-8 w-fit shadow-float print:m-0 print:shadow-none">
         
         {(() => {
           const TemplateComponent = getTemplate(model.template_id || "default").preview;

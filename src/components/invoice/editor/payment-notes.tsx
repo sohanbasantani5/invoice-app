@@ -14,18 +14,22 @@ export function PaymentNotes({
   signaturePath,
   signatureUrl,
   onSignatureChange,
+  part = "all",
 }: {
   seller: SellerSnapshot;
   signatureUserId: string;
   signaturePath: string | null;
   signatureUrl: string | null;
   onSignatureChange: (next: SignatureChange) => void;
+  /** "payment" = bank, UPI and signature; "notes" = notes and terms; "all" = both (original card). */
+  part?: "all" | "payment" | "notes";
 }) {
   const { register } = useFormContext<InvoiceFormValues>();
   const r = register;
   const hasBank = !!(seller.bank_account_number || seller.bank_name);
   return (
-    <Section id="payment" title="Payment & notes" defaultOpen={true} summary="Bank, UPI QR, signature, notes">
+    <Section id={part === "notes" ? "notes" : "payment"} title={part === "notes" ? "Notes & terms" : part === "payment" ? "Bank, UPI & signature" : "Payment & notes"} defaultOpen={true} summary="Bank, UPI QR, signature, notes">
+      {part !== "notes" && (
       <div className="flex flex-col gap-2">
         <Switch
           label="Show bank details"
@@ -47,7 +51,9 @@ export function PaymentNotes({
           Edit payment details in Settings
         </Link>
       </div>
-      <div className="mt-5 grid grid-cols-1 gap-4">
+      )}
+      {part !== "payment" && (
+      <div className={part === "all" ? "mt-5 grid grid-cols-1 gap-4" : "grid grid-cols-1 gap-4"}>
         <Field label="Notes" htmlFor="notes" badge="optional">
           <Textarea id="notes" rows={2} placeholder="Thank you for your business." {...r("notes")} />
         </Field>
@@ -55,6 +61,7 @@ export function PaymentNotes({
           <Textarea id="terms" rows={2} placeholder="Payment due within 7 days." {...r("terms")} />
         </Field>
       </div>
+      )}
     </Section>
   );
 }

@@ -54,7 +54,7 @@ export function Sidebar({
   return (
     <aside
       className={cn(
-        "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border bg-surface px-3 py-4 transition-[width] duration-200 lg:flex",
+        "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-black/[0.06] bg-white/75 px-3 py-4 backdrop-blur-2xl transition-[width] duration-200 lg:flex dark:border-white/[0.06] dark:bg-surface/75",
         collapsed ? "w-16" : "w-60",
       )}
     >
@@ -110,11 +110,11 @@ export function Sidebar({
               className={cn(
                 item,
                 active
-                  ? "border-l-2 border-accent bg-accent-soft pl-2 font-medium text-accent"
-                  : "text-ink-2 hover:bg-surface-2 hover:text-ink",
+                  ? "bg-accent/[0.08] font-semibold text-accent shadow-[inset_0_0_0_1px_rgba(20,83,60,0.10)]"
+                  : "text-ink-2 hover:bg-black/[0.04] hover:text-ink dark:hover:bg-white/[0.05]",
               )}
             >
-              <Icon className="size-[18px] stroke-[1.5]" aria-hidden />
+              <Icon className={cn("size-[18px]", active ? "stroke-[2]" : "stroke-[1.5]")} aria-hidden />
               {!collapsed && label}
             </Link>
           );

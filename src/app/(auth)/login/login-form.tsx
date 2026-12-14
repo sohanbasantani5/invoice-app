@@ -42,13 +42,15 @@ export function LoginForm({
   initialError,
   initialMessage,
   enableGoogle = false,
+  initialMode = "signin",
 }: {
   next: string;
   initialError?: string;
   initialMessage?: string;
   enableGoogle?: boolean;
+  initialMode?: "signin" | "signup";
 }) {
-  const [mode, setMode] = useState<Mode>("signin");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [error, setError] = useState<string | undefined>(initialError);
   const [message, setMessage] = useState<string | undefined>(initialMessage);
   const [pending, setPending] = useState(false);

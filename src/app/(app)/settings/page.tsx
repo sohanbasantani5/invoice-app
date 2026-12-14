@@ -9,6 +9,7 @@ import {
   EmailTemplateForm,
   PaymentsForm,
 } from "@/components/profile/profile-forms";
+import { LogoField } from "@/components/profile/logo-field";
 import { BrandingUpload } from "@/components/profile/branding-upload";
 import { AccountPanel } from "./account-panel";
 import { GmailCard } from "./gmail-card";
@@ -93,7 +94,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             </Section>
             <Section title="Logo & signature">
               <div className="flex flex-col gap-6">
-                <BrandingUpload kind="logo" userId={user.id} path={profile?.logo_path ?? null} label="Logo" hint="PNG or JPEG, up to 1 MB." />
+                <LogoField userId={user.id} path={profile?.logo_path ?? null} seed={activeProfile?.id ?? profile?.business_name ?? ""} />
                 <BrandingUpload kind="signature" userId={user.id} path={profile?.signature_path ?? null} label="Signature" hint="PNG with a transparent background works best." />
               </div>
             </Section>

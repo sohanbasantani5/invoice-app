@@ -6,6 +6,7 @@ import { financialYear, formatInvoiceNumber } from "./numbering";
 import { resolveBrandingAssets } from "@/lib/pdf/images";
 import { peekInvoiceSequence } from "@/lib/profile/active-profile";
 import type { BusinessProfileRow } from "@/lib/profile/mapping";
+import { isAvatarRef } from "@/lib/profile/avatar-ref";
 
 type DB = any;
 
@@ -16,7 +17,7 @@ type DB = any;
  */
 export async function brandingUrls(supabase: DB, seller: SellerSnapshot) {
   const sign = async (p: string | null | undefined) =>
-    p ? ((await supabase.storage.from("branding").createSignedUrl(p, 3600)).data?.signedUrl ?? null) : null;
+    p && !isAvatarRef(p) ? ((await supabase.storage.from("branding").createSignedUrl(p, 3600)).data?.signedUrl ?? null) : null;
   const [logoUrl, signatureUrl] = await Promise.all([
     seller.show_logo === false ? null : sign(seller.logo_path),
     sign(seller.signature_path),

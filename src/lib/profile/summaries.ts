@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isAvatarRef } from "./avatar-ref";
 import { summarize, type BusinessProfileRow, type ProfileSummary } from "./mapping";
 
 type Storage = { storage: { from: (b: string) => { createSignedUrl: (p: string, s: number) => Promise<{ data: { signedUrl: string } | null }> } } };
@@ -9,6 +10,7 @@ export async function profileSummaries(db: Storage, profiles: (BusinessProfileRo
   return Promise.all(
     profiles.map(async (p) => {
       let logo: string | null = null;
+      if (isAvatarRef(p.logo_url)) return summarize(p, p.logo_url); // preset avatar: nothing to sign
       if (p.logo_url && p.show_logo !== false) {
         try {
           const url = (await db.storage.from("branding").createSignedUrl(p.logo_url, 3600)).data?.signedUrl ?? null;

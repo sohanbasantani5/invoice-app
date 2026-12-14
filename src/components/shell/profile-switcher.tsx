@@ -13,30 +13,15 @@ import { toast } from "sonner";
 import { Popover as P } from "@base-ui/react/popover";
 import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { monogram, type ProfileSummary } from "@/lib/profile/mapping";
+import { type ProfileSummary } from "@/lib/profile/mapping";
+import { ProfileAvatar } from "@/components/profile/profile-avatar";
 import { switchBusinessProfile } from "@/lib/actions/business-profiles";
 import { AddAccountDialog } from "./add-account-dialog";
 
 const EASE = "ease-[cubic-bezier(0.22,1,0.36,1)]";
 const LONG_PRESS_MS = 450;
 
-export function ProfileAvatar({ profile, size = 32 }: { profile: Pick<ProfileSummary, "businessName" | "label" | "logoUrl">; size?: number }) {
-  const name = profile.businessName || profile.label;
-  return (
-    <span
-      aria-hidden
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }}
-      className="grid shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-surface-2 font-semibold tracking-tight text-ink-2"
-    >
-      {profile.logoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element -- signed URL from private branding storage
-        <img src={profile.logoUrl} alt="" className="size-full bg-white object-contain p-0.5" />
-      ) : (
-        monogram(name)
-      )}
-    </span>
-  );
-}
+export { ProfileAvatar };
 
 function subtitle(p: ProfileSummary) {
   return p.gstin ? `GSTIN ${p.gstin}` : p.isDefault ? "Personal" : p.label;
