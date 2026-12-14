@@ -90,6 +90,7 @@ export function DetailsCard({
                 setValue("template_id", "proforma-corporate", { shouldDirty: true });
               } else {
                 setValue("is_proforma", false, { shouldDirty: true });
+                if (templateId === "proforma-corporate") setValue("template_id", "default", { shouldDirty: true });
                 setValue("doc_type", val as InvoiceFormValues["doc_type"], { shouldDirty: true });
               }
             }}
@@ -180,19 +181,6 @@ export function DetailsCard({
             </Field>
           </>
         )}
-        <div className="sm:col-span-2">
-          <Switch
-            label="Proforma Invoice"
-            description="For payment processing only — not a Tax Invoice; excluded from overdue reminders."
-            {...r("is_proforma", {
-              onChange: (e) => {
-                if (e.target.checked) {
-                  setValue("template_id", "proforma-corporate", { shouldDirty: true });
-                }
-              },
-            })}
-          />
-        </div>
         {taxInvoice && (
           <div className="sm:col-span-2">
             <Switch label="Tax payable on reverse charge" description="Usually No for freelancers." {...r("reverse_charge")} />

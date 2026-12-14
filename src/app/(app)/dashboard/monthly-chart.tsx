@@ -7,7 +7,7 @@ import { formatMoney } from "@/lib/format";
  * Single-series column chart in plain HTML. Columns ≤ 24px with a 4px rounded top,
  * square at the baseline; values live in a hover/focus tooltip and a screen-reader table.
  */
-export function MonthlyChart({ months }: { months: { label: string; paise: number }[] }) {
+export function MonthlyChart({ months, emptyCaption }: { months: { label: string; paise: number }[]; emptyCaption?: string }) {
   const [active, setActive] = useState<number | null>(null);
   const max = Math.max(...months.map((m) => m.paise), 1);
   const peak = months.reduce((best, m, i) => (m.paise > months[best].paise ? i : best), 0);
@@ -39,6 +39,9 @@ export function MonthlyChart({ months }: { months: { label: string; paise: numbe
             </div>
           ))}
         </div>
+        {emptyCaption && (
+          <p className="pointer-events-none absolute inset-0 grid place-items-center px-6 text-center text-sm text-ink-3">{emptyCaption}</p>
+        )}
       </div>
       <div className="mt-1.5 grid grid-cols-12 gap-0.5 text-center text-[11px] text-ink-3" aria-hidden>
         {months.map((m) => (

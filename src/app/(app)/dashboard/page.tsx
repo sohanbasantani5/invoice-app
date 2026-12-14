@@ -6,7 +6,6 @@ import { getProfile, getUser } from "@/lib/auth/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { DashboardSkeleton } from "@/components/shell/skeletons";
-import { EmptyState } from "@/components/shell/empty-state";
 import { StatusPill } from "@/components/invoice/status-pill";
 import { MonthlyChart } from "./monthly-chart";
 import { financialYear, financialYearRange } from "@/lib/invoice/numbering";
@@ -107,18 +106,9 @@ async function DashboardData({ supabase, today }: { supabase: Awaited<ReturnType
   }
 
   const hasAny = (recent ?? []).length > 0;
+  const hasBilling = months.some((m) => m.paise > 0);
 
-  return !hasAny ? (
-        <EmptyState
-          icon={FileText}
-          text="Nothing billed yet. Create your first invoice and it will show up here."
-          action={
-            <Link href="/invoices/new" className={buttonVariants()}>
-              <Plus aria-hidden /> New invoice
-            </Link>
-          }
-        />
-  ) : (
+  return (
         <div className="flex flex-col gap-4">
           <section aria-label="This financial year" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {/* Flagship revenue card */}
@@ -177,7 +167,7 @@ async function DashboardData({ supabase, today }: { supabase: Awaited<ReturnType
             >
               <h2 className="font-heading text-[1.0625rem] font-semibold tracking-tight">Billed per month</h2>
               <p className="text-caption">April {fy.slice(0, 4)} – March 20{fy.slice(5, 7)}</p>
-              <MonthlyChart months={months} />
+              <MonthlyChart months={months} emptyCaption={hasBilling ? undefined : "Your monthly billing graph will fill in as you create invoices"} />
             </section>
 
             <section
@@ -190,6 +180,17 @@ async function DashboardData({ supabase, today }: { supabase: Awaited<ReturnType
                   View all
                 </Link>
               </div>
+              {!hasAny ? (
+                <div className="flex flex-col items-center gap-4 px-6 pt-8 pb-10 text-center">
+                  <span className="grid size-12 place-items-center rounded-full bg-accent-soft text-accent">
+                    <FileText className="size-5 stroke-[1.5]" aria-hidden />
+                  </span>
+                  <p className="max-w-[16rem] text-sm text-ink-2">No invoices yet. Your latest ones will show up here.</p>
+                  <Link href="/invoices/new" className="press inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-sm font-medium text-bg hover:bg-ink/90">
+                    <Plus className="size-4 stroke-[2.25]" aria-hidden /> Create your first invoice
+                  </Link>
+                </div>
+              ) : (
               <ul className="px-2 pb-2">
                 {(recent ?? []).map((r, n) => {
                   const client = (r.buyer as { name?: string } | null)?.name || "—";
@@ -217,6 +218,7 @@ async function DashboardData({ supabase, today }: { supabase: Awaited<ReturnType
                   );
                 })}
               </ul>
+              )}
             </section>
           </div>
         </div>

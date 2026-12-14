@@ -5,6 +5,7 @@ import { ImagePlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { saveProfileSection, uploadBrandingImage } from "@/lib/actions/profile";
 import { Button } from "@/components/ui/button";
+import { isAvatarRef } from "@/lib/profile/avatar-ref";
 
 const MAX_BYTES = 1024 * 1024;
 const TYPES = ["image/png", "image/jpeg"];
@@ -16,18 +17,34 @@ export function BrandingUpload({
   path,
   label,
   hint,
+  resetKey,
+  onChange,
 }: {
   kind: "logo" | "signature";
   userId: string;
   path: string | null;
   label: string;
   hint: string;
+  /** Bumped by a parent that has replaced the image (e.g. picked a preset avatar): clears the preview. */
+  resetKey?: number;
+  onChange?: (path: string | null) => void;
 }) {
   void _userId;
   const input = useRef<HTMLInputElement>(null);
-  const [current, setCurrent] = useState(path);
-  const [url, setUrl] = useState<string | null>(path);
+  const initial = isAvatarRef(path) ? null : path;
+  const [current, setCurrent] = useState<string | null>(initial);
+  const [url, setUrl] = useState<string | null>(initial);
   const [pending, start] = useTransition();
+
+  const firstReset = useRef(true);
+  useEffect(() => {
+    if (firstReset.current) {
+      firstReset.current = false;
+      return;
+    }
+    setCurrent(null);
+    setUrl(null);
+  }, [resetKey]);
 
   useEffect(() => {
     if (!current) {
@@ -46,6 +63,7 @@ export function BrandingUpload({
       if (!res.ok) return void toast.error(res.error);
       setCurrent(res.path);
       setUrl(res.url);
+      onChange?.(res.path);
       toast.success(`${label} uploaded`);
     });
   }
@@ -56,6 +74,7 @@ export function BrandingUpload({
       if (!res.ok) return void toast.error(res.error);
       setCurrent(null);
       setUrl(null);
+      onChange?.(null);
     });
   }
 

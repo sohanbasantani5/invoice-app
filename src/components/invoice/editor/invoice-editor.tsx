@@ -35,6 +35,8 @@ import type { InvoiceFormValues } from "@/lib/validation/invoice";
 import type { SellerSnapshot } from "@/lib/invoice/types";
 import type { ClientRow, InvoiceStatus, ItemRow } from "@/types/database";
 import { stateLabel } from "@/lib/india/states";
+import { ProfileAvatar } from "@/components/profile/profile-avatar";
+import { isAvatarRef } from "@/lib/profile/avatar-ref";
 import { cn } from "@/lib/utils";
 
 export type EditorProps = {
@@ -49,6 +51,8 @@ export type EditorProps = {
   assets: PaperAssets;
   defaultGst: number;
   email: EmailConfig;
+  /** The business profile this invoice belongs to (seeds its default avatar). */
+  profileId?: string | null;
   /** Rendered under the form for saved invoices (payments). */
   children?: React.ReactNode;
 };
@@ -79,7 +83,7 @@ function relativeTime(at: number, now: number) {
   return m < 60 ? `${m} min ago` : new Date(at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
 }
 
-export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, status: initialStatus, amountPaidPaise, clients, items, assets, defaultGst, email, children }: EditorProps) {
+export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, status: initialStatus, amountPaidPaise, clients, items, assets, defaultGst, email, profileId, children }: EditorProps) {
   const router = useRouter();
   const form = useForm<InvoiceFormValues>({ defaultValues: initial, mode: "onBlur" });
   const { control, getValues, setValue } = form;
@@ -454,9 +458,14 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
                 className="rise-in flex scroll-mt-28 flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-border bg-surface px-4 py-3.5 md:px-5"
                 style={{ ["--i" as string]: 1 }}
               >
-                <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft font-heading text-sm font-semibold text-accent">
-                  {(effectiveSeller.business_name || "Y").slice(0, 2).toUpperCase()}
-                </span>
+                <ProfileAvatar
+                  size={40}
+                  profile={{
+                    id: profileId,
+                    businessName: effectiveSeller.business_name,
+                    logoUrl: isAvatarRef(seller.logo_path) ? seller.logo_path : (assets.logoUrl ?? null),
+                  }}
+                />
                 <div className="min-w-0 flex-1 text-sm">
                   <p className="flex min-w-0 items-baseline gap-2">
                     <span className="shrink-0 text-[11px] font-semibold tracking-[0.14em] text-ink-3 uppercase">From</span>
@@ -663,7 +672,10 @@ function TemplatePills({ open, onToggleAll }: { open: boolean; onToggleAll: () =
           type="button"
           aria-pressed={current === q.id}
           className={pill(current === q.id)}
-          onClick={() => setValue("template_id", q.id, { shouldDirty: true, shouldTouch: true })}
+          onClick={() => {
+            setValue("template_id", q.id, { shouldDirty: true, shouldTouch: true });
+            setValue("is_proforma", q.id === "proforma-corporate", { shouldDirty: true });
+          }}
         >
           {q.label}
         </button>
@@ -685,6 +697,7 @@ function TemplatePills({ open, onToggleAll }: { open: boolean; onToggleAll: () =
           const next = !isProforma;
           setValue("is_proforma", next, { shouldDirty: true });
           if (next) setValue("template_id", "proforma-corporate", { shouldDirty: true });
+          else if (templateId === "proforma-corporate") setValue("template_id", "default", { shouldDirty: true });
         }}
       >
         Proforma {isProforma ? "on" : "off"}

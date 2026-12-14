@@ -106,6 +106,7 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
       clients={lists.clients}
       items={lists.items}
       assets={assets}
+      profileId={activeProfile?.id ?? null}
       defaultGst={DEFAULT_SERVICE_GST_RATE}
       email={emailConfig(user, profile, gmailEmail)}
     />
