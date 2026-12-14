@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import Image from "next/image";
@@ -10,6 +10,8 @@ import { NAV, isActive } from "./nav";
 import { ThemeToggle } from "./theme-toggle";
 import { openCommandMenu } from "./command-menu-events";
 import { signOut } from "@/app/(auth)/actions";
+import type { ProfileSummary } from "@/lib/profile/mapping";
+import { SidebarProfileSwitcher } from "./profile-switcher";
 
 const KEY = "sidebar-collapsed";
 const listeners = new Set<() => void>();
@@ -31,7 +33,15 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 
-export function Sidebar({ businessName }: { businessName: string }) {
+export function Sidebar({
+  businessName,
+  profiles = [],
+  activeProfileId = null,
+}: {
+  businessName: string;
+  profiles?: ProfileSummary[];
+  activeProfileId?: string | null;
+}) {
   const pathname = usePathname();
   const collapsed = useSyncExternalStore(subscribe, readCollapsed, () => false);
 
@@ -46,14 +56,20 @@ export function Sidebar({ businessName }: { businessName: string }) {
         collapsed ? "w-16" : "w-60",
       )}
     >
-      <div className={cn("mb-5 flex items-center gap-2 px-1", collapsed && "justify-center px-0")}>
-        <Image aria-hidden src="/brand-icon.png" alt="" width={32} height={32} className="size-8 shrink-0 object-contain" />
-        {!collapsed && (
-          <span className="truncate font-heading text-[0.9375rem] font-semibold">
-            {businessName || "Invoices"}
-          </span>
-        )}
-      </div>
+      {profiles.length > 0 ? (
+        <div className="mb-5">
+          <SidebarProfileSwitcher profiles={profiles} activeId={activeProfileId} collapsed={collapsed} />
+        </div>
+      ) : (
+        <div className={cn("mb-5 flex items-center gap-2 px-1", collapsed && "justify-center px-0")}>
+          <Image aria-hidden src="/brand-icon.png" alt="" width={32} height={32} className="size-8 shrink-0 object-contain" />
+          {!collapsed && (
+            <span className="truncate font-heading text-[0.9375rem] font-semibold">
+              {businessName || "Invoices"}
+            </span>
+          )}
+        </div>
+      )}
 
       <Link
         href="/invoices/new"

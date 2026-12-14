@@ -4,6 +4,8 @@ import type { SellerSnapshot } from "./types";
 import type { EmailConfig } from "./email";
 import { financialYear, formatInvoiceNumber } from "./numbering";
 import { resolveBrandingAssets } from "@/lib/pdf/images";
+import { peekInvoiceSequence } from "@/lib/profile/active-profile";
+import type { BusinessProfileRow } from "@/lib/profile/mapping";
 
 type DB = any;
 
@@ -23,8 +25,15 @@ export async function brandingUrls(supabase: DB, seller: SellerSnapshot) {
 }
 
 /** The number the next saved invoice will most likely get (the final one is assigned on save). */
-export async function proposedNumber(supabase: DB, profile: ProfileRow | null, issueDate: string) {
+export async function proposedNumber(
+  supabase: DB,
+  profile: ProfileRow | null,
+  issueDate: string,
+  active?: { userId: string; profile: BusinessProfileRow } | null,
+) {
   const fy = financialYear(issueDate);
+  // With business profiles every profile numbers on its own.
+  if (active) return formatInvoiceNumber(profile?.invoice_prefix ?? "INV", fy, await peekInvoiceSequence(active.userId, active.profile, fy));
   const [{ data: counter }, { data: last }] = await Promise.all([
     supabase.from("invoice_counters").select("last_seq").eq("financial_year", fy).maybeSingle(),
     supabase

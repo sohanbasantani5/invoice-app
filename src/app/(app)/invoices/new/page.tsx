@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getProfile, getUser } from "@/lib/auth/server";
+import { getProfile, getSession } from "@/lib/auth/server";
 import { InvoiceEditor } from "@/components/invoice/editor/invoice-editor";
 import { brandingUrls, connectedGmail, editorLists, emailConfig, proposedNumber } from "@/lib/invoice/load";
 import { documentToForm, emptyLine, rowToDocument, sellerFromProfile } from "@/lib/invoice/document";
@@ -11,7 +11,7 @@ import type { InvoiceFormValues } from "@/lib/validation/invoice";
 export const metadata = { title: "New invoice" };
 
 export default async function NewInvoicePage({ searchParams }: PageProps<"/invoices/new">) {
-  const { supabase, user } = await getUser();
+  const { supabase, user, activeProfile } = await getSession();
   if (!user) redirect("/login");
   const sp = await searchParams;
   const from = typeof sp.from === "string" && /^[0-9a-f-]{36}$/i.test(sp.from) ? sp.from : null;
@@ -33,7 +33,7 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
   const docType = defaultDocType(seller.gst_status);
   const gst = chargesTax(docType, seller.gst_status) ? DEFAULT_SERVICE_GST_RATE : 0;
   const due = addDaysISO(today, profile?.default_due_days ?? 7);
-  const [assets, number] = await Promise.all([brandingUrls(supabase, seller), proposedNumber(supabase, profile, today)]);
+  const [assets, number] = await Promise.all([brandingUrls(supabase, seller), proposedNumber(supabase, profile, today, activeProfile ? { userId: user.id, profile: activeProfile } : null)]);
 
   let initial: InvoiceFormValues = {
     doc_type: docType,

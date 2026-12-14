@@ -2,12 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getSession, getUser } from "@/lib/auth/server";
+import { getSession } from "@/lib/auth/server";
 import { profileSections, type ProfileSection } from "@/lib/validation/profile";
 import { checkGstin } from "@/lib/validation/india";
 import type { ProfileRow } from "@/types/database";
 import { DEFAULT_BODY, DEFAULT_BODY_FALLBACK, DEFAULT_SUBJECT } from "@/lib/invoice/email";
 import { validateSafeImage, SAFE_IMAGE_MAX_BYTES } from "@/lib/invoice/upload-security";
+import { brandingPathInUse, writeBusinessProfile } from "@/lib/profile/active-profile";
+import { splitProfileValues } from "@/lib/profile/mapping";
 
 export type ActionResult =
   | { ok: true }
@@ -21,7 +23,7 @@ export async function saveProfileSection(
   input: unknown,
   opts: { completeOnboarding?: boolean } = {},
 ): Promise<ActionResult> {
-  const { supabase, user, profile } = await getSession();
+  const { supabase, user, legacyProfile: profile, activeProfile } = await getSession();
   if (!user) return { ok: false, error: "Your session expired. Please sign in again." };
 
   const name = sectionName.safeParse(section);
@@ -53,10 +55,30 @@ export async function saveProfileSection(
   if (opts.completeOnboarding) values.onboarding_completed = true;
   if (!profile && !values.email && user.email) values.email = user.email;
 
-  const { error } = await supabase
-    .from("profiles")
-    .upsert({ ...values, user_id: user.id }, { onConflict: "user_id" });
-  if (error) return { ok: false, error: "Couldn't save. " + error.message };
+  // With business profiles: business fields go to the active profile; user-level fields (email
+  // wording, onboarding) stay on `profiles`. The default profile is mirrored to `profiles` as well,
+  // so the legacy row always matches it. Without an active profile (first onboarding step, or the
+  // migration not applied) everything is written to `profiles` exactly as before.
+  if (activeProfile) {
+    const { business, user: userLevel } = splitProfileValues(values);
+    try {
+      await writeBusinessProfile(user.id, activeProfile.id, business);
+    } catch (err: unknown) {
+      return { ok: false, error: "Couldn't save. " + ((err as Error)?.message ?? "") };
+    }
+    const legacyValues = activeProfile.is_default ? values : userLevel;
+    if (Object.keys(legacyValues).length || !profile) {
+      const { error } = await supabase
+        .from("profiles")
+        .upsert({ ...legacyValues, user_id: user.id }, { onConflict: "user_id" });
+      if (error) return { ok: false, error: "Couldn't save. " + error.message };
+    }
+  } else {
+    const { error } = await supabase
+      .from("profiles")
+      .upsert({ ...values, user_id: user.id }, { onConflict: "user_id" });
+    if (error) return { ok: false, error: "Couldn't save. " + error.message };
+  }
 
   revalidatePath("/", "layout");
   return { ok: true };
@@ -72,7 +94,7 @@ export async function uploadBrandingImage(kind: BrandingUploadKind, file: File, 
   const bytes = new Uint8Array(await file.arrayBuffer());
   const checked = validateSafeImage(file, bytes);
   if (!checked.ok) return checked;
-  const { supabase, user } = await getUser();
+  const { supabase, user, activeProfile } = await getSession();
   if (!user) return { ok: false, error: "Please sign in again." };
   const extMap: Record<string, string> = {
     "image/png": "png",
@@ -89,7 +111,11 @@ export async function uploadBrandingImage(kind: BrandingUploadKind, file: File, 
     await supabase.storage.from("branding").remove([path]);
     return saved;
   }
-  if (previousPath) await supabase.storage.from("branding").remove([previousPath]);
+  // Another profile may still use the old file (e.g. the same logo on two businesses): keep it then.
+  if (previousPath && previousPath !== path) {
+    const shared = activeProfile ? await brandingPathInUse(user.id, previousPath, activeProfile.id).catch(() => true) : false;
+    if (!shared) await supabase.storage.from("branding").remove([previousPath]);
+  }
   const signed = await supabase.storage.from("branding").createSignedUrl(path, 3600);
   return { ok: true, path, url: signed.data?.signedUrl ?? null };
 }

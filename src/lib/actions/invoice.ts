@@ -12,6 +12,8 @@ import { parseRupeesToPaise, todayISO } from "@/lib/format";
 import { lastPaymentMethod } from "@/lib/invoice/load";
 import { buildPaymentInsert } from "@/lib/invoice/payment-math";
 import { normalizeSellerOverride } from "@/lib/invoice/seller-override";
+import { reserveInvoiceSequence } from "@/lib/profile/active-profile";
+import { createDbClient } from "@/lib/db/client";
 
 export type SaveMode = "autosave" | "save" | "send";
 export type SaveResult =
@@ -32,7 +34,7 @@ export async function saveInvoice(
   mode: SaveMode,
   opts: { refreshSeller?: boolean } = {},
 ): Promise<SaveResult> {
-  const { supabase, user, profile } = await getSession();
+  const { supabase, user, profile, activeProfile } = await getSession();
   if (!user) return { ok: false, error: "Your session expired. Please sign in again." };
 
   const parsed = invoiceFormSchema.safeParse(input);
@@ -93,10 +95,21 @@ export async function saveInvoice(
   let invoiceNumber = v.invoice_number;
   let sequence: number | null = existing?.sequence ?? null;
   if (!v.id && (v.auto_number || !invoiceNumber)) {
-    const { data: seq, error } = await supabase.rpc("next_invoice_number", { p_fy: fy });
-    if (error || seq == null) return { ok: false, error: "Couldn't assign an invoice number. " + (error?.message ?? "") };
-    sequence = Number(seq);
-    invoiceNumber = formatInvoiceNumber(profile?.invoice_prefix ?? "INV", fy, Number(seq));
+    // Each business profile numbers its own invoices (with its own prefix).
+    let seq: number | null = null;
+    if (activeProfile) {
+      try {
+        seq = await reserveInvoiceSequence(user.id, activeProfile, fy);
+      } catch (err: unknown) {
+        return { ok: false, error: "Couldn't assign an invoice number. " + ((err as Error)?.message ?? "") };
+      }
+    } else {
+      const { data, error } = await supabase.rpc("next_invoice_number", { p_fy: fy });
+      if (error || data == null) return { ok: false, error: "Couldn't assign an invoice number. " + (error?.message ?? "") };
+      seq = Number(data);
+    }
+    sequence = seq;
+    invoiceNumber = formatInvoiceNumber(profile?.invoice_prefix ?? "INV", fy, seq);
   }
   if (!invoiceNumber) return { ok: false, error: "Invoice number is required.", field: "invoice_number" };
 
@@ -181,10 +194,16 @@ export async function saveInvoice(
 
   // The deployed save_invoice() does not write these columns, so set them explicitly. Without this
   // the chosen template (e.g. Proforma Corporate), the proforma flag and reference date were lost.
+  // A new invoice has no profile_id yet, so this one update runs without the profile filter.
   {
-    const { error: extraError } = await supabase
+    const { error: extraError } = await createDbClient(user.id)
       .from("invoices")
-      .update({ template_id: invoice.template_id, is_proforma: Boolean(doc.is_proforma), reference_date: doc.reference_date ?? null })
+      .update({
+        template_id: invoice.template_id,
+        is_proforma: Boolean(doc.is_proforma),
+        reference_date: doc.reference_date ?? null,
+        ...(activeProfile ? { profile_id: activeProfile.id } : {}),
+      })
       .eq("id", id);
     if (extraError) return { ok: false, error: "Saved the invoice but couldn't store its template. " + extraError.message };
   }
@@ -211,6 +230,14 @@ export async function saveInvoice(
         gst_rate: i.gst_rate,
       })) as unknown as Json,
     });
+    // record_items() doesn't know about profiles: put newly remembered services in this profile.
+    if (activeProfile) {
+      await createDbClient(user.id)
+        .from("items")
+        .update({ profile_id: activeProfile.id })
+        .eq("profile_id", null)
+        .in("name", items.map((i) => i.name));
+    }
   }
   if (mode !== "autosave") refresh();
   return { ok: true, id: String(id), invoice_number: invoiceNumber, client_id: clientId, status };

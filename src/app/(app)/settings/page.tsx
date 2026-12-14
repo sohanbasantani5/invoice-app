@@ -12,6 +12,8 @@ import {
 import { BrandingUpload } from "@/components/profile/branding-upload";
 import { AccountPanel } from "./account-panel";
 import { GmailCard } from "./gmail-card";
+import { ProfilesPanel } from "./profiles-panel";
+import { profileSummaries } from "@/lib/profile/summaries";
 import { gmailConfigured } from "@/lib/gmail/google";
 import { connectedGmail } from "@/lib/invoice/load";
 import { cn } from "@/lib/utils";
@@ -38,14 +40,17 @@ function Section({ title, text, children }: { title: string; text?: string; chil
 }
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
-  const { supabase, user, profile } = await getSession();
+  const { supabase, user, profile, activeProfile, allProfiles } = await getSession();
   if (!user) redirect("/login");
   const sp = await searchParams;
   const tab: Tab = TABS.some((t) => t.id === sp.tab) ? (sp.tab as Tab) : "profile";
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 md:px-6">
-      <PageHeader title="Settings" />
+      <PageHeader
+        title="Settings"
+        description={activeProfile ? `Editing ${activeProfile.profile_label}. Switch profiles from the top of the menu.` : undefined}
+      />
       <nav aria-label="Settings sections" className="-mx-4 mb-8 overflow-x-auto px-4">
         <ul className="flex gap-1 border-b border-border">
           {TABS.map((t) => (
@@ -66,9 +71,15 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         </ul>
       </nav>
 
-      <div className="flex flex-col gap-6">
+      {/* Re-mount the forms when the active profile changes so they show that profile's values. */}
+      <div key={activeProfile?.id ?? "none"} className="flex flex-col gap-6">
         {tab === "profile" && (
           <>
+            {allProfiles.length > 0 && (
+              <Section title="Profiles" text="Separate businesses under this one login. Each has its own invoices, clients, items, numbering, logo and signature.">
+                <ProfilesPanel profiles={await profileSummaries(supabase, allProfiles)} activeId={activeProfile?.id ?? null} />
+              </Section>
+            )}
             <Section title="Business" text="Shown at the top of every new invoice. Old invoices keep their details.">
               <BusinessForm profile={profile} />
             </Section>

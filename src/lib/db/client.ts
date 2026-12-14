@@ -2,6 +2,7 @@ import "server-only";
 import { getPool } from "./pool";
 import { put, del } from "@vercel/blob";
 import type { Database } from "@/types/database";
+import { PROFILE_CHILD_TABLES, PROFILE_SCOPED_TABLES, profileScopeClause, type ProfileScope } from "@/lib/profile/mapping";
 
 type Tables = Database["public"]["Tables"];
 
@@ -79,10 +80,14 @@ export class QueryBuilder<T = any> implements PromiseLike<{ data: T[] | null; er
   private upsertOnConflict?: string;
   private singleMode?: "single" | "maybeSingle";
   private userId?: string;
+  private profileScope?: ProfileScope;
 
-  constructor(table: string, userId?: string) {
+  constructor(table: string, userId?: string, profileScope?: ProfileScope) {
     this.table = table;
     this.userId = userId;
+    // Invoices / clients / items belong to a business profile; invoice lines and payments follow their invoice.
+    const scoped = [...PROFILE_SCOPED_TABLES, ...PROFILE_CHILD_TABLES] as readonly string[];
+    this.profileScope = profileScope && scoped.includes(table) ? profileScope : undefined;
   }
 
   select(columns: string = "*", options?: { count?: "exact" }): this {
@@ -230,6 +235,11 @@ export class QueryBuilder<T = any> implements PromiseLike<{ data: T[] | null; er
       }
     }
 
+    // Business profile isolation (see lib/profile/active-profile.ts), unless the query names a profile itself.
+    if (this.profileScope && !this.filters.some((f) => f.type === "eq" && f.col === "profile_id")) {
+      clauses.push(profileScopeClause(this.profileScope, params, this.table));
+    }
+
     for (const f of this.filters) {
       if (f.type === "eq") {
         if (f.val === null) {
@@ -349,6 +359,11 @@ export class QueryBuilder<T = any> implements PromiseLike<{ data: T[] | null; er
             if (r.user_id === undefined) r.user_id = this.userId;
           }
         }
+        if (this.profileScope && (PROFILE_SCOPED_TABLES as readonly string[]).includes(this.table)) {
+          for (const r of rows) {
+            if (r.profile_id === undefined) r.profile_id = this.profileScope.id;
+          }
+        }
 
         const keys = Object.keys(rows[0]);
         const cols = keys.map((k) => `"${k}"`).join(", ");
@@ -458,10 +473,14 @@ export class QueryBuilder<T = any> implements PromiseLike<{ data: T[] | null; er
   }
 }
 
-export function createDbClient(userId?: string) {
+/**
+ * `userId` scopes every user-owned table to that user. `profileScope` additionally scopes invoices,
+ * clients and items to the active business profile (and stamps it on inserts).
+ */
+export function createDbClient(userId?: string, profileScope?: ProfileScope) {
   return {
     from: <TableName extends string = any>(table: TableName) =>
-      new QueryBuilder<TableName extends keyof Tables ? Tables[TableName]["Row"] : any>(table, userId),
+      new QueryBuilder<TableName extends keyof Tables ? Tables[TableName]["Row"] : any>(table, userId, profileScope),
     rpc: async (fnName: string, args: Record<string, any> = {}) => {
       const pool = getPool();
       const client = await pool.connect();
