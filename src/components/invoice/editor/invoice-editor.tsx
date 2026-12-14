@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormProvider, useForm, useWatch } from "react-hook-form";
+import { FormProvider, useForm, useFormContext, useWatch } from "react-hook-form";
 import { toast } from "sonner";
-import { ArrowLeft, Copy, Download, FileText, Info, MoreHorizontal, Printer, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, Download, FileText, Info, LayoutTemplate, MoreHorizontal, Pencil, Printer, RefreshCw, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
-import { Section } from "./section";
+import { SectionVariantContext } from "./section";
+import { ChipPanels } from "./chip-panels";
 import { BillTo } from "./bill-to";
 import { DetailsCard } from "./details-card";
 import { ItemsTable } from "./items-table";
@@ -17,7 +18,7 @@ import { PaymentNotes } from "./payment-notes";
 import { TemplateSelector } from "./template-selector";
 import { ComplianceBadge } from "./compliance-badge";
 import { type PaperAssets } from "../preview/invoice-paper";
-import { getTemplate } from "../templates/registry";
+import { getTemplate, TEMPLATES } from "../templates/registry";
 import { ScaledPaper } from "../preview/scaled-paper";
 import { qrDataUrl, useQr } from "../preview/use-assets";
 import { StatusPill } from "../status-pill";
@@ -100,6 +101,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
   const [numberError, setNumberError] = useState<string | null>(null);
   const [view, setView] = useState<"edit" | "preview">("edit");
   const [fromOpen, setFromOpen] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
   const lastSaved = useRef(stable(initial));
@@ -302,9 +304,9 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
     };
   }, [save, getValues, seller, status, amountPaidPaise]);
 
-  const sellerSummary = [seller.business_name || "Your business", seller.city, seller.gstin ? `GSTIN ${seller.gstin}` : seller.gst_status === "unregistered" ? "Not GST-registered" : null]
-    .filter(Boolean)
-    .join(" · ");
+
+
+  const isProformaLike = Boolean(values.is_proforma) || values.template_id === "proforma-corporate";
 
   const savedLabel = saving ? "Saving…" : dirty ? (id ? "Unsaved changes" : "Not saved yet") : savedAt ? `Saved · ${relativeTime(savedAt, now)}` : "";
 
@@ -367,13 +369,13 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
       <div className="lg:grid lg:grid-cols-[45fr_55fr] lg:items-stretch">
         {/* ── Form column ── */}
         <div className={cn("min-w-0 bg-bg pb-12 lg:min-h-dvh lg:flex lg:flex-col lg:justify-between", view === "preview" && "hidden lg:block")}>
-          <div className="sticky top-0 z-20 border-b border-border bg-bg/95 px-4 py-3 backdrop-blur md:px-6">
+          <div className="glass sticky top-0 z-20 border-x-0 border-t-0 px-4 py-3 md:px-6">
             <div className="flex items-center gap-3">
-              <Link href={id ? `/invoices/${id}` : "/invoices"} className={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label={id ? "Back to invoice" : "Back to invoices"}>
+              <Link href={id ? `/invoices/${id}` : "/invoices"} className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "press")} aria-label={id ? "Back to invoice" : "Back to invoices"}>
                 <ArrowLeft aria-hidden />
               </Link>
               <div className="min-w-0 flex-1">
-                <h1 className="truncate font-heading text-[1.0625rem] font-semibold">{values.invoice_number || "New invoice"}</h1>
+                <h1 className="truncate font-mono text-[1rem] font-medium tracking-tight">{values.invoice_number || "New invoice"}</h1>
                 <div className="mt-0.5 flex min-w-0 items-center gap-2">
                   <StatusPill status={status} dueDate={values.due_date || null} />
                   <p className="truncate text-caption" aria-live="polite">
@@ -383,16 +385,28 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
               </div>
               <div className="lg:hidden">{actions}</div>
             </div>
-            <div className="mt-3 hidden items-center gap-2 lg:flex">
-              {actions}
-              <div className="ml-auto flex items-center gap-2">
-                <Button variant="secondary" onClick={download} disabled={downloading}>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <TemplatePills open={templatesOpen} onToggleAll={() => setTemplatesOpen((o) => !o)} />
+              <div className="ml-auto hidden items-center gap-2 lg:flex">
+                {actions}
+                <Button variant="secondary" className="press" onClick={download} disabled={downloading}>
                   <Download aria-hidden /> {downloading ? "Preparing…" : "Download"}
                 </Button>
                 <EmailButton prepare={prepareEmail} config={email} assets={fileAssets} />
-                <Button onClick={() => void save("save")} disabled={saving}>
+                <Button className="press" onClick={() => void save("save")} disabled={saving}>
                   Save
                 </Button>
+              </div>
+            </div>
+            <div
+              inert={!templatesOpen}
+              className={cn(
+                "grid transition-[grid-template-rows,opacity] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
+                templatesOpen ? "mt-3 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+              )}
+            >
+              <div className="max-h-[55vh] overflow-y-auto" data-lenis-prevent>
+                <TemplateSelector />
               </div>
             </div>
             {viewTabs}
@@ -412,66 +426,190 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
             className="flex flex-col gap-4 px-4 pt-5 pb-32 md:px-6 lg:pb-16"
             noValidate
           >
-            <Section id="template" title="Template" defaultOpen={true}>
-              <TemplateSelector />
-            </Section>
-            <Section
-              id="from"
-              title="From"
-              summary={sellerSummary}
-              defaultOpen={false}
-              open={fromOpen}
-              onOpenChange={setFromOpen}
-            >
-              <div className="flex flex-col gap-1 text-sm text-ink-2">
-                <p className="font-medium text-ink">{seller.business_name || "Your business name"}</p>
-                {seller.legal_name && <p>{seller.legal_name}</p>}
-                <p>{[seller.address_line1, seller.address_line2, seller.city, seller.pincode].filter(Boolean).join(", ") || "No address yet"}</p>
-                {seller.state_code && <p>{stateLabel(seller.state_code)}</p>}
-                <p className="font-mono text-xs">{[seller.gstin && `GSTIN ${seller.gstin}`, seller.pan && `PAN ${seller.pan}`].filter(Boolean).join(" · ")}</p>
-                {status === "draft" ? (
-                  <Link href="/settings" className="mt-2 w-fit text-xs text-accent hover:underline">
-                    Edit your business details in Settings
-                  </Link>
-                ) : (
-                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <p className="text-caption">Saved with this invoice. Profile changes don&apos;t affect it.</p>
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
-                      onClick={() => {
-                        setSeller(profileSeller);
-                        setRefreshSeller(true);
-                        toast.success("Details refreshed from your profile. Save to keep them.");
-                      }}
-                    >
-                      <RefreshCw className="size-3 stroke-[1.5]" aria-hidden /> Refresh my details from profile
-                    </button>
-                  </div>
-                )}
+            <SectionVariantContext.Provider value="card">
+              {/* Invoice meta strip: type, number, dates (and PI No. / reference date on a proforma) */}
+              <div className="rise-in" style={{ ["--i" as string]: 0 }}>
+                <DetailsCard
+                  part="meta"
+                  gstStatus={seller.gst_status ?? "unregistered"}
+                  numberError={numberError}
+                  isNew={!id}
+                  onPlaceOfSupplyTouched={() => {
+                    posTouched.current = true;
+                  }}
+                />
               </div>
-            </Section>
-            <BillTo clients={clients} taxInvoice={values.doc_type === "tax_invoice"} onClientState={onClientState} />
-            <DetailsCard
-              gstStatus={seller.gst_status ?? "unregistered"}
-              numberError={numberError}
-              isNew={!id}
-              onPlaceOfSupplyTouched={() => {
-                posTouched.current = true;
-              }}
-            />
-            <ItemsTable items={items} canTax={canTax} calc={calc} defaultGst={canTax ? defaultGst : 0} />
-            <TotalsCard model={model} calc={calc} currency={values.currency ?? "INR"} />
-            <PaymentNotes
-              seller={seller}
-              signatureUserId={email.userId}
-              signaturePath={signaturePath}
-              signatureUrl={signatureUrl}
-              onSignatureChange={(next) => {
-                setSignaturePath(next.path);
-                setSignatureUrl(next.url);
-              }}
-            />
+
+              {/* From + Bill to */}
+              <div className="grid gap-4 2xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] 2xl:items-start">
+                <section
+                  id="from"
+                  className="rise-in scroll-mt-28 rounded-2xl border border-border bg-surface px-4 pt-4 pb-5 md:px-5"
+                  style={{ ["--i" as string]: 1 }}
+                >
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-[11px] font-semibold tracking-[0.14em] text-ink-3 uppercase">From</h2>
+                    {isProformaLike && (
+                      <button
+                        type="button"
+                        onClick={() => setFromOpen((o) => !o)}
+                        aria-expanded={fromOpen}
+                        className="press ml-auto inline-flex h-7 items-center gap-1 rounded-full border border-border px-2.5 text-xs text-ink-2 hover:border-border-strong hover:text-ink"
+                      >
+                        <Pencil className="size-3 stroke-[1.75]" aria-hidden /> Edit override
+                      </button>
+                    )}
+                  </div>
+                  <div className="mt-3 flex items-start gap-3">
+                    <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft font-heading text-sm font-semibold text-accent">
+                      {(effectiveSeller.business_name || "Y").slice(0, 2).toUpperCase()}
+                    </span>
+                    <div className="min-w-0 flex-1 text-sm text-ink-2">
+                      <p className="truncate font-medium text-ink">{effectiveSeller.business_name || "Your business name"}</p>
+                      <p className="truncate">{[seller.address_line1, seller.city, seller.pincode].filter(Boolean).join(", ") || "No address yet"}</p>
+                      {seller.state_code && <p className="truncate">{stateLabel(seller.state_code)}</p>}
+                      {(seller.gstin || seller.pan) && (
+                        <p className="truncate font-mono text-xs">{[seller.gstin && `GSTIN ${seller.gstin}`, seller.pan && `PAN ${seller.pan}`].filter(Boolean).join(" · ")}</p>
+                      )}
+                    </div>
+                  </div>
+                  {status === "draft" ? (
+                    <Link href="/settings" className="mt-3 inline-block text-xs text-accent hover:underline">
+                      Edit business details in Settings
+                    </Link>
+                  ) : (
+                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <p className="text-caption">Saved with this invoice.</p>
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
+                        onClick={() => {
+                          setSeller(profileSeller);
+                          setRefreshSeller(true);
+                          toast.success("Details refreshed from your profile. Save to keep them.");
+                        }}
+                      >
+                        <RefreshCw className="size-3 stroke-[1.5]" aria-hidden /> Refresh from profile
+                      </button>
+                    </div>
+                  )}
+                  {/* Proforma overrides: always mounted so the fields stay registered; shown inline on demand. */}
+                  <div
+                    inert={!(fromOpen && isProformaLike)}
+                    className={cn(
+                      "grid transition-[grid-template-rows,opacity] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
+                      fromOpen && isProformaLike ? "mt-4 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+                    )}
+                  >
+                    <div className="overflow-hidden">
+                      <div className="rounded-xl border border-border bg-bg p-3">
+                        <SectionVariantContext.Provider value="bare">
+                          <DetailsCard
+                            part="proforma"
+                            gstStatus={seller.gst_status ?? "unregistered"}
+                            isNew={!id}
+                            onPlaceOfSupplyTouched={() => {
+                              posTouched.current = true;
+                            }}
+                          />
+                        </SectionVariantContext.Provider>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+                <div className="rise-in" style={{ ["--i" as string]: 2 }}>
+                  <BillTo clients={clients} taxInvoice={values.doc_type === "tax_invoice"} onClientState={onClientState} />
+                </div>
+              </div>
+
+              {/* Items, always open, with the running summary right under it */}
+              <div className="rise-in" style={{ ["--i" as string]: 3 }}>
+                <ItemsTable items={items} canTax={canTax} calc={calc} defaultGst={canTax ? defaultGst : 0} />
+                <dl className="mt-2 flex flex-col gap-1 rounded-2xl border border-border bg-surface px-4 py-3 text-sm md:px-5" aria-label="Invoice summary">
+                  {model.totals.map((t) => (
+                    <div
+                      key={t.label}
+                      className={cn("flex items-baseline justify-between gap-4", t.rule && "mt-1 border-t border-border pt-2 text-[0.9375rem] font-semibold text-ink")}
+                    >
+                      <dt className={t.rule ? "" : "text-ink-3"}>{t.label}</dt>
+                      <dd className={cn("font-mono tnum", t.accent && "text-accent")}>{t.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </SectionVariantContext.Provider>
+
+            <div className="rise-in" style={{ ["--i" as string]: 4 }}>
+              <ChipPanels
+                panels={[
+                  {
+                    id: "tax",
+                    label: "Tax & Round-off",
+                    content: (
+                      <div className="flex flex-col gap-5">
+                        <DetailsCard
+                          part="tax"
+                          gstStatus={seller.gst_status ?? "unregistered"}
+                          isNew={!id}
+                          onPlaceOfSupplyTouched={() => {
+                            posTouched.current = true;
+                          }}
+                        />
+                        <TotalsCard model={model} calc={calc} currency={values.currency ?? "INR"} />
+                      </div>
+                    ),
+                  },
+                  {
+                    id: "payment",
+                    label: "Bank, UPI & Signature",
+                    content: (
+                      <PaymentNotes
+                        part="payment"
+                        seller={seller}
+                        signatureUserId={email.userId}
+                        signaturePath={signaturePath}
+                        signatureUrl={signatureUrl}
+                        onSignatureChange={(next) => {
+                          setSignaturePath(next.path);
+                          setSignatureUrl(next.url);
+                        }}
+                      />
+                    ),
+                  },
+                  {
+                    id: "notes",
+                    label: "Notes & Terms",
+                    content: (
+                      <PaymentNotes
+                        part="notes"
+                        seller={seller}
+                        signatureUserId={email.userId}
+                        signaturePath={signaturePath}
+                        signatureUrl={signatureUrl}
+                        onSignatureChange={(next) => {
+                          setSignaturePath(next.path);
+                          setSignatureUrl(next.url);
+                        }}
+                      />
+                    ),
+                  },
+                  {
+                    id: "ship",
+                    label: "Different Delivery Address",
+                    content: (
+                      <DetailsCard
+                        part="ship"
+                        gstStatus={seller.gst_status ?? "unregistered"}
+                        isNew={!id}
+                        onPlaceOfSupplyTouched={() => {
+                          posTouched.current = true;
+                        }}
+                      />
+                    ),
+                  },
+                ]}
+              />
+            </div>
             {children}
           </form>
         </div>
@@ -526,5 +664,58 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
         </Button>
       </div>
     </FormProvider>
+  );
+}
+
+/** Quick template + proforma pills for the editor's top bar. "All templates" opens the full gallery inline. */
+function TemplatePills({ open, onToggleAll }: { open: boolean; onToggleAll: () => void }) {
+  const { control, setValue } = useFormContext<InvoiceFormValues>();
+  const [templateId, isProforma] = useWatch({ control, name: ["template_id", "is_proforma"] });
+  const current = templateId || "default";
+  const quick = [
+    { id: "default", label: "Classic" },
+    { id: "proforma-corporate", label: "Proforma Corporate" },
+  ];
+  const pill = (on: boolean) =>
+    cn(
+      "press inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-[background-color,border-color,color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+      on ? "border-ink bg-ink text-bg" : "border-border bg-surface/70 text-ink-2 hover:border-border-strong hover:text-ink",
+    );
+  const otherName = !quick.some((q) => q.id === current) ? TEMPLATES.find((t) => t.id === current)?.name : null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Template">
+      {quick.map((q) => (
+        <button
+          key={q.id}
+          type="button"
+          aria-pressed={current === q.id}
+          className={pill(current === q.id)}
+          onClick={() => setValue("template_id", q.id, { shouldDirty: true, shouldTouch: true })}
+        >
+          {q.label}
+        </button>
+      ))}
+      {otherName && (
+        <span className={pill(true)} aria-current="true">
+          {otherName}
+        </span>
+      )}
+      <button type="button" aria-expanded={open} className={pill(open)} onClick={onToggleAll}>
+        <LayoutTemplate className="size-3.5 stroke-[1.75]" aria-hidden /> All templates
+      </button>
+      <span aria-hidden className="mx-1 h-5 w-px bg-border" />
+      <button
+        type="button"
+        aria-pressed={Boolean(isProforma)}
+        className={cn(pill(false), isProforma && "border-transparent bg-lime text-on-lime hover:text-on-lime")}
+        onClick={() => {
+          const next = !isProforma;
+          setValue("is_proforma", next, { shouldDirty: true });
+          if (next) setValue("template_id", "proforma-corporate", { shouldDirty: true });
+        }}
+      >
+        Proforma {isProforma ? "on" : "off"}
+      </button>
+    </div>
   );
 }

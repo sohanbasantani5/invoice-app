@@ -11,12 +11,16 @@
   --surface-2: #f0eee8;
   --border: #e4e1d9;
   --border-strong: #cfcac0;
-  --ink: #17181b;
-  --ink-2: #4a4d55;
-  --ink-3: #676a72;
-  --accent: #1f5c4b;
-  --accent-hover: #174a3c;
-  --accent-soft: #e3eee9;
+  --ink: #111815;
+  --ink-2: #464c49;
+  --ink-3: #656b68;
+  --accent: #14533c;
+  --accent-hover: #0f4130;
+  --accent-soft: #e1ede7;
+  --lime: #ddfb4b;
+  --on-lime: #111815;
+  --glass: rgba(255, 255, 255, 0.75);
+  --glass-border: rgba(0, 0, 0, 0.06);
   --on-accent: #ffffff;
   --success: #276943;
   --warning: #8a560e;
@@ -45,6 +49,10 @@
   --warning: #d9a24a;
   --danger: #e07a72;
   --info: #7fa3d1;
+  --lime: #ddfb4b;
+  --on-lime: #111815;
+  --glass: rgba(24, 25, 28, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.07);
   --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
   color-scheme: dark;
 }
@@ -100,6 +108,10 @@
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-info: var(--info);
+  --color-lime: var(--lime);
+  --color-on-lime: var(--on-lime);
+  --color-glass: var(--glass);
+  --color-glass-border: var(--glass-border);
 
   /* shadcn compatibility aliases (generated components read these) */
   --color-background: var(--bg);
@@ -236,4 +248,37 @@ html.lenis body {
   .print-root, .print-root * { visibility: visible; }
   .print-root { position: absolute; inset: 0 auto auto 0; background: #fff; }
   .invoice-paper { box-shadow: none !important; }
+}
+
+/* ─── Redesign preview: frosted glass, lift and staggered entrances ─────────────────────────── */
+@utility glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border: 1px solid var(--glass-border);
+}
+@utility lift {
+  transition: transform 300ms var(--ease-out), box-shadow 300ms var(--ease-out), border-color 300ms var(--ease-out);
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 2px 4px rgba(17, 24, 21, 0.04), 0 12px 32px rgba(17, 24, 21, 0.08);
+  }
+}
+@utility press {
+  transition: transform 150ms var(--ease-out);
+  &:active {
+    transform: scale(0.98);
+  }
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@utility rise-in {
+  animation: rise-in 400ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise-in { animation: none; }
+  .lift:hover { transform: none; }
 }

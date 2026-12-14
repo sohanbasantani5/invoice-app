@@ -1,8 +1,17 @@
 "use client";
 
-import { useId, useState } from "react";
+import { createContext, useContext, useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+/**
+ * How a Section draws itself:
+ *  - "accordion": the original collapsible group (default, used everywhere outside the redesigned editor)
+ *  - "card": always open, a static title on a rounded card (the editor's core cards)
+ *  - "bare": just its content, for use inside a chip panel that already has a header
+ */
+export type SectionVariant = "accordion" | "card" | "bare";
+export const SectionVariantContext = createContext<SectionVariant>("accordion");
 
 /** Collapsible form group card (02 §6). */
 export function Section({
@@ -28,6 +37,25 @@ export function Section({
   const open = controlledOpen ?? own;
   const set = (o: boolean) => (onOpenChange ? onOpenChange(o) : setOwn(o));
   const bodyId = useId();
+  const variant = useContext(SectionVariantContext);
+  if (variant === "bare") {
+    return (
+      <section id={id} className="scroll-mt-24">
+        {children}
+      </section>
+    );
+  }
+  if (variant === "card") {
+    return (
+      <section id={id} className="scroll-mt-28 rounded-2xl border border-border bg-surface shadow-[0_1px_2px_rgba(17,24,21,0.03)]">
+        <div className="flex items-center gap-2 px-4 pt-4 md:px-5">
+          <h2 className="text-[11px] font-semibold tracking-[0.14em] text-ink-3 uppercase">{title}</h2>
+          {action && <div className="ml-auto">{action}</div>}
+        </div>
+        <div className="px-4 pt-3 pb-5 md:px-5">{children}</div>
+      </section>
+    );
+  }
   return (
     <section id={id} className="scroll-mt-24 border-b border-border last:border-b-0">
       <div className="flex items-center gap-2 px-4 md:px-5">

@@ -35,7 +35,7 @@ export default async function LoginPage({ searchParams }: PageProps) {
           <ThemeToggle />
         </div>
         <div className="flex flex-1 items-center justify-center py-10">
-          <LoginForm next={next} initialError={error} initialMessage={message} enableGoogle={enableGoogle} />
+          <LoginForm next={next} initialError={error} initialMessage={message} enableGoogle={enableGoogle} initialMode={sp.mode === "signup" ? "signup" : "signin"} />
         </div>
         <div className="space-y-2 text-center">
           <p className="text-caption">GST-ready invoices for Indian freelancers.</p>

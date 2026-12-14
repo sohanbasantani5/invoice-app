@@ -17,11 +17,14 @@ export const metadata = { title: "Dashboard" };
 
 const MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
 
-function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "danger" }) {
+function Stat({ label, value, hint, tone, i = 0 }: { label: string; value: string; hint?: string; tone?: "danger"; i?: number }) {
   return (
-    <div className="border-l-2 border-border px-4 py-1 first:border-accent md:px-5">
+    <div
+      className="rise-in lift rounded-2xl border border-border bg-surface px-4 py-4 first:border-accent/40 md:px-5"
+      style={{ ["--i" as string]: i }}
+    >
       <p className="text-label text-ink-3">{label}</p>
-      <p className={`tnum mt-2 font-heading text-[1.5rem] leading-tight font-semibold ${tone === "danger" ? "text-danger" : ""}`}>{value}</p>
+      <p className={`tnum mt-2 font-mono text-[1.375rem] leading-tight font-medium tracking-tight ${tone === "danger" ? "text-danger" : ""}`}>{value}</p>
       {hint && <p className="mt-1 text-caption">{hint}</p>}
     </div>
   );
@@ -77,26 +80,27 @@ async function DashboardData({ supabase, today }: { supabase: Awaited<ReturnType
         />
   ) : (
         <div className="flex flex-col gap-6">
-          <section aria-label="This financial year" className="grid grid-cols-2 gap-y-5 border-y border-border py-5 lg:grid-cols-4 lg:gap-y-0">
+          <section aria-label="This financial year" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Invoiced this FY" value={formatMoney(invoiced)} hint={`${inr.length} invoice${inr.length === 1 ? "" : "s"}`} />
-            <Stat label="Received" value={formatMoney(received)} />
-            <Stat label="Outstanding" value={formatMoney(outstanding)} hint={`${(open ?? []).length} open`} />
+            <Stat label="Received" value={formatMoney(received)} i={1} />
+            <Stat label="Outstanding" value={formatMoney(outstanding)} hint={`${(open ?? []).length} open`} i={2} />
             <Stat
               label="Overdue"
               value={formatMoney(overdueAmount)}
               hint={overdue.length ? `${overdue.length} invoice${overdue.length === 1 ? "" : "s"} past due` : "Nothing overdue"}
               tone={overdue.length ? "danger" : undefined}
+              i={3}
             />
           </section>
 
           <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
-            <section className="rounded-xl border border-border bg-surface p-4 md:p-5">
+            <section className="rise-in rounded-2xl border border-border bg-surface p-4 md:p-5" style={{ ["--i" as string]: 4 }}>
               <h2 className="text-h3">Billed per month</h2>
               <p className="text-caption">April {fy.slice(0, 4)} – March 20{fy.slice(5, 7)}</p>
               <MonthlyChart months={months} />
             </section>
 
-            <section className="rounded-xl border border-border bg-surface">
+            <section className="rise-in rounded-2xl border border-border bg-surface" style={{ ["--i" as string]: 5 }}>
               <div className="flex items-center justify-between px-4 pt-4 pb-2 md:px-5">
                 <h2 className="text-h3">Recent invoices</h2>
                 <Link href="/invoices" className="text-sm text-accent hover:underline">

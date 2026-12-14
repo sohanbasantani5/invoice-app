@@ -18,11 +18,19 @@ export function DetailsCard({
   numberError,
   onPlaceOfSupplyTouched,
   isNew,
+  part = "all",
 }: {
   gstStatus: GstStatus;
   numberError?: string | null;
   onPlaceOfSupplyTouched: () => void;
   isNew: boolean;
+  /**
+   * Which fields to draw. "all" is the original card. The redesigned editor places the parts
+   * separately: "meta" (type, number, dates), "tax" (place of supply, reference, proforma, reverse
+   * charge), "ship" (delivery address) and "proforma" (stamp and per-invoice overrides).
+   * Each field is drawn by exactly one part, so form registration is unchanged.
+   */
+  part?: "all" | "meta" | "tax" | "ship" | "proforma";
 }) {
   const { register, setValue, getValues, control } = useFormContext<InvoiceFormValues>();
   const [docType, isProforma, templateId, number, autoNumber, issue, due, pos, lines, ship] = useWatch({
@@ -38,10 +46,11 @@ export function DetailsCard({
   useEffect(() => {
     const before = wasProforma.current;
     wasProforma.current = proforma;
+    if (part !== "all" && part !== "meta") return; // one part owns the notes rule
     if (!proforma || before === true || (before === null && !isNew)) return;
     const next = proformaNotesFor(getValues("notes"));
     if (next !== null) setValue("notes", next, { shouldDirty: true });
-  }, [proforma, isNew, getValues, setValue]);
+  }, [proforma, isNew, getValues, setValue, part]);
   const rates = (lines ?? []).filter((l) => l.name?.trim()).map((l) => Number(l.gst_rate) || 0);
   const chips = [
     { label: "On receipt", days: 0 },
@@ -51,10 +60,22 @@ export function DetailsCard({
   ];
   const r = register;
   const numErr = numberError ?? (number ? invoiceNumberError(number) : null);
+  const show = (p: "meta" | "tax" | "ship" | "proforma") => part === "all" || part === p;
+  // The reference date sits with the dates when proforma, otherwise with the reference number.
+  const refInMeta = part !== "all" && proformaLike(isProforma, templateId);
+  const SECTION = {
+    all: { id: "details", title: "Invoice details" },
+    meta: { id: "details", title: "Invoice details" },
+    tax: { id: "details-tax", title: "Tax & reference" },
+    ship: { id: "details-ship", title: "Delivery address" },
+    proforma: { id: "details-proforma", title: "Proforma overrides" },
+  }[part];
 
   return (
-    <Section id="details" title="Invoice details" summary={`${number || "New"} · ${formatDate(issue)}`}>
-      <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+    <Section id={SECTION.id} title={SECTION.title} summary={`${number || "New"} · ${formatDate(issue)}`}>
+      <div className={cn("grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2", part === "meta" && "xl:grid-cols-3")}>
+        {show("meta") && (
+          <>
         <Field label="Document type" htmlFor="doc_type" badge="required">
           <Select
             id="doc_type"
@@ -127,6 +148,15 @@ export function DetailsCard({
             );
           })}
         </div>
+        {refInMeta && (
+          <Field label="Reference date" htmlFor="reference_date" badge="optional">
+            <Input id="reference_date" type="date" {...r("reference_date")} />
+          </Field>
+        )}
+          </>
+        )}
+        {show("tax") && (
+          <>
         <Field
           label="Place of supply"
           htmlFor="place_of_supply_code"
@@ -146,9 +176,11 @@ export function DetailsCard({
         <Field label={isProforma || templateId === "proforma-corporate" ? "Reference Tax Invoice No." : "PO / reference no."} htmlFor="reference" badge="optional">
           <Input id="reference" placeholder="26-27/018" {...r("reference")} />
         </Field>
-        <Field label="Reference date" htmlFor="reference_date" badge="optional">
-          <Input id="reference_date" type="date" {...r("reference_date")} />
-        </Field>
+        {!refInMeta && (
+          <Field label="Reference date" htmlFor="reference_date" badge="optional">
+            <Input id="reference_date" type="date" {...r("reference_date")} />
+          </Field>
+        )}
         <div className="sm:col-span-2">
           <Switch
             label="Proforma Invoice"
@@ -172,6 +204,10 @@ export function DetailsCard({
             Every item is 0% GST — a <button type="button" className="font-medium underline" onClick={() => setValue("doc_type", "bill_of_supply", { shouldDirty: true })}>Bill of supply</button> may fit better.
           </p>
         )}
+          </>
+        )}
+        {show("ship") && (
+          <>
         <div className="sm:col-span-2">
           <Switch label="Different delivery address" description="Adds a “Ship to” block." {...r("ship_to_enabled")} />
         </div>
@@ -198,6 +234,10 @@ export function DetailsCard({
             </Field>
           </>
         )}
+          </>
+        )}
+        {show("proforma") && (
+          <>
         {(templateId === "proforma-corporate" || isProforma) && (
           <div className="sm:col-span-2">
             <Switch
@@ -234,7 +274,13 @@ export function DetailsCard({
             </div>
           </details>
         )}
+          </>
+        )}
       </div>
     </Section>
   );
+}
+
+function proformaLike(isProforma: boolean | undefined, templateId: string | undefined) {
+  return Boolean(isProforma) || templateId === "proforma-corporate";
 }
