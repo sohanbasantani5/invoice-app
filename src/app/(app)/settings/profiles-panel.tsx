@@ -9,7 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
 import { ProfileAvatar, switchToLinkedLogin } from "@/components/shell/profile-switcher";
 import { AddAccountDialog } from "@/components/shell/add-account-dialog";
-import { deleteBusinessProfile, switchBusinessProfile, updateBusinessProfile } from "@/lib/actions/business-profiles";
+import { removeOrDeleteLinkedProfile, switchBusinessProfile, updateBusinessProfile } from "@/lib/actions/business-profiles";
 import type { ProfileSummary } from "@/lib/profile/mapping";
 import { cn } from "@/lib/utils";
 
@@ -60,16 +60,34 @@ export function ProfilesPanel({
     return (same.find((p) => p.isDefault) ?? same[0])?.label ?? "another profile";
   };
 
+  /** What Delete does to this row: delete a profile of this login, or unlink another login (or this one). */
+  const removalKind = (p: ProfileSummary): "delete" | "unlink-other" | "unlink-self" =>
+    p.ownerUserId !== currentUserId ? "unlink-other" : ownCount > 1 ? "delete" : "unlink-self";
+  const otherLogin = profiles.find((x) => x.ownerUserId !== currentUserId);
+
   function remove() {
     if (!removing) return;
     const doomed = removing;
+    const kind = removalKind(doomed);
     start(async () => {
-      const res = await deleteBusinessProfile(doomed.id);
+      if (kind === "unlink-self") {
+        // This login has no other profile: move to another linked login, which then unlinks this one.
+        if (!otherLogin) return void toast.error("You must keep at least one profile.");
+        const err = await switchToLinkedLogin(otherLogin.ownerUserId, otherLogin.id);
+        if (err) return void toast.error(err);
+      }
+      const res = await removeOrDeleteLinkedProfile(doomed.id);
       if (!res.ok) return void toast.error(res.error);
       setRemoving(null);
       setConfirmText("");
-      toast.success(`Deleted ${doomed.label}. Its invoices, clients and items moved to ${fallbackLabel(doomed)}.`);
-      router.refresh();
+      if (res.mode === "deleted") {
+        toast.success(`Deleted ${doomed.label}. Its invoices, clients and items moved to ${fallbackLabel(doomed)}.`);
+        router.refresh();
+        return;
+      }
+      toast.success(`${doomed.ownerEmail ?? doomed.label} was unlinked. It can still sign in on its own.`);
+      if (kind === "unlink-self") window.location.assign("/settings?tab=profile");
+      else router.refresh();
     });
   }
 
@@ -136,12 +154,12 @@ export function ProfilesPanel({
                   <Pencil aria-hidden />
                 </Button>
               )}
-              {own && !p.isDefault && ownCount > 1 && (
+              {profiles.length > 1 && (
                 <Button
                   size="icon-sm"
                   variant="ghost"
                   className="hover:text-danger"
-                  aria-label={`Delete ${p.label}`}
+                  aria-label={removalKind(p) === "delete" ? `Delete ${p.label}` : `Unlink ${p.label}`}
                   onClick={() => {
                     setConfirmText("");
                     setRemoving(p);
@@ -207,10 +225,19 @@ export function ProfilesPanel({
         onOpenChange={(o) => {
           if (!o) setRemoving(null);
         }}
-        title={removing ? `Delete ${removing.label}?` : "Delete profile?"}
+        title={
+          removing
+            ? removalKind(removing) === "delete"
+              ? `Delete ${removing.label}?`
+              : `Unlink ${removing.ownerEmail ?? removing.label}?`
+            : "Delete profile?"
+        }
         description={
           removing
-            ? `Its invoices, clients and items are kept and moved to ${fallbackLabel(removing)}. Its own logo, signature, bank details and numbering settings are removed.`
+            ? removalKind(removing) === "delete"
+              ? `Its invoices, clients and items are kept and moved to ${fallbackLabel(removing)}. Its own logo, signature, bank details and numbering settings are removed.`
+              : "It leaves this switcher. Nothing is deleted: that account keeps its login, profiles, invoices and clients, and can still sign in on its own." +
+                (removalKind(removing) === "unlink-self" ? ` You'll be switched to ${otherLogin?.ownerEmail ?? "your other account"}.` : "")
             : undefined
         }
       >
@@ -230,7 +257,7 @@ export function ProfilesPanel({
                 Cancel
               </Button>
               <Button type="submit" variant="destructive" disabled={pending || confirmText.trim() !== removing.label}>
-                {pending ? "Deleting…" : "Delete profile"}
+                {pending ? "Working…" : removalKind(removing) === "delete" ? "Delete profile" : "Unlink account"}
               </Button>
             </div>
           </form>

@@ -11,6 +11,7 @@ import { getPool } from "@/lib/db/pool";
 import { checkGstin, normalizeCode } from "@/lib/validation/india";
 import { stateName } from "@/lib/india/states";
 import { listProfiles, writeBusinessProfile } from "@/lib/profile/active-profile";
+import { getSwitcherAccountsAndProfiles, unlinkUser } from "@/lib/profile/linked-accounts";
 import { ACTIVE_PROFILE_COOKIE, derivePrefix, legacyFromBusiness, type BusinessProfileRow } from "@/lib/profile/mapping";
 
 export type ProfileActionResult = { ok: true; id: string } | { ok: false; error: string; fieldErrors?: Record<string, string> };
@@ -208,4 +209,38 @@ export async function updateBusinessProfile(profileId: string, input: UpdateProf
   if (!row) return { ok: false, error: "That profile isn't on your account." };
   revalidatePath("/", "layout");
   return { ok: true, id: row.id };
+}
+
+export type RemoveProfileResult =
+  | { ok: true; mode: "deleted" | "unlinked"; id: string }
+  | { ok: false; error: string };
+
+/**
+ * Delete button in Settings → Profiles, for any row in the linked list.
+ *  A. A profile on the signed-in login, when that login has another profile: deleted, its invoices,
+ *     clients and items moved to the remaining profile (deleteBusinessProfile).
+ *  B. A profile on another linked login: that login is unlinked from this one. Its sign-in, profiles,
+ *     invoices and clients are untouched; it just leaves the switcher.
+ * (Removing the signed-in login's only profile is done from the browser: switch to another linked
+ *  login first, then that login unlinks this one through case B.)
+ */
+export async function removeOrDeleteLinkedProfile(profileId: string): Promise<RemoveProfileResult> {
+  const { user, allProfiles } = await getSession();
+  if (!user) return { ok: false, error: "Your session expired. Please sign in again." };
+  if (!uuid.safeParse(profileId).success) return { ok: false, error: "That profile isn't on your account." };
+  const linked = await getSwitcherAccountsAndProfiles(user.id);
+  const target = linked.find((p) => p.id === profileId);
+  if (!target) return { ok: false, error: "That profile isn't on your account." };
+  if (linked.length <= 1) return { ok: false, error: "You must keep at least one profile." };
+
+  if (target.user_id === user.id) {
+    if (allProfiles.length <= 1) return { ok: false, error: "Switch to another linked account first, then remove this one." };
+    const r = await deleteBusinessProfile(profileId);
+    return r.ok ? { ok: true, mode: "deleted", id: r.id } : r;
+  }
+
+  const removed = await unlinkUser(user.id, target.user_id);
+  if (removed === 0) return { ok: false, error: "That account isn't linked to yours." };
+  revalidatePath("/", "layout");
+  return { ok: true, mode: "unlinked", id: profileId };
 }

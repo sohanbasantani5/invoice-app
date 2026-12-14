@@ -62,3 +62,15 @@ export async function getSwitcherAccountsAndProfiles(userId: string): Promise<Sw
   );
   return rows;
 }
+
+/** Remove `targetUserId` from every link group it shares with `userId`. Logins and their data stay. */
+export async function unlinkUser(userId: string, targetUserId: string, db: Queryable = getPool()): Promise<number> {
+  if (userId === targetUserId) return 0;
+  const { rows } = await db.query(
+    `DELETE FROM public.linked_account_groups
+     WHERE user_id = $2 AND group_key IN (SELECT group_key FROM public.linked_account_groups WHERE user_id = $1)
+     RETURNING id`,
+    [userId, targetUserId],
+  );
+  return rows.length;
+}

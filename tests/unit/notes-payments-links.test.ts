@@ -4,7 +4,7 @@ vi.mock("@/lib/db/pool", () => ({ getPool: () => ({ query: async () => ({ rows: 
 
 import { GENERIC_DEFAULT_NOTES, PROFORMA_DEFAULT_NOTES, isProformaInvoice, proformaNotesFor } from "@/lib/invoice/proforma-notes";
 import { receivedAdjustmentRow } from "@/lib/invoice/payment-math";
-import { areLinked, linkUsers, linkedUserIds } from "@/lib/profile/linked-accounts";
+import { areLinked, linkUsers, linkedUserIds, unlinkUser } from "@/lib/profile/linked-accounts";
 
 describe("proforma default notes", () => {
   it("fills empty or generic notes with the three proforma lines", () => {
@@ -64,6 +64,12 @@ describe("linked accounts", () => {
           const r = rows.filter((x) => ids.includes(x.user_id)).sort((a, b) => a.created_at - b.created_at);
           return { rows: r.slice(0, 1).map((x) => ({ group_key: x.group_key })) };
         }
+        if (sql.trimStart().startsWith("DELETE")) {
+          const keys = new Set(rows.filter((r) => r.user_id === params[0]).map((r) => r.group_key));
+          const gone = rows.filter((r) => r.user_id === params[1] && keys.has(r.group_key));
+          for (const g of gone) rows.splice(rows.indexOf(g), 1);
+          return { rows: gone.map(() => ({ id: "x" })) };
+        }
         if (sql.startsWith("INSERT")) {
           const [key, user] = params as string[];
           if (!rows.some((r) => r.group_key === key && r.user_id === user)) rows.push({ group_key: key, user_id: user, created_at: t++ });
@@ -95,5 +101,15 @@ describe("linked accounts", () => {
     await linkUsers("c", "d", db);
     await linkUsers("b", "c", db);
     expect((await linkedUserIds("d", db)).sort()).toEqual(["a", "b", "c", "d"]);
+  });
+  it("unlinks one login without touching the others", async () => {
+    const db = fakeDb();
+    await linkUsers("sohan", "jero", db);
+    await linkUsers("sohan", "mohan", db);
+    expect(await unlinkUser("sohan", "jero", db)).toBe(1);
+    expect((await linkedUserIds("sohan", db)).sort()).toEqual(["mohan", "sohan"]);
+    expect(await linkedUserIds("jero", db)).toEqual(["jero"]);
+    expect(await unlinkUser("sohan", "sohan", db)).toBe(0);
+    expect(await unlinkUser("sohan", "stranger", db)).toBe(0);
   });
 });
