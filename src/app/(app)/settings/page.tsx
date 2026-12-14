@@ -14,6 +14,7 @@ import { AccountPanel } from "./account-panel";
 import { GmailCard } from "./gmail-card";
 import { ProfilesPanel } from "./profiles-panel";
 import { profileSummaries } from "@/lib/profile/summaries";
+import { getSwitcherAccountsAndProfiles } from "@/lib/profile/linked-accounts";
 import { gmailConfigured } from "@/lib/gmail/google";
 import { connectedGmail } from "@/lib/invoice/load";
 import { cn } from "@/lib/utils";
@@ -77,7 +78,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           <>
             {allProfiles.length > 0 && (
               <Section title="Profiles" text="Your business profiles. Each has its own invoices, clients, items, numbering, logo and signature. Use Add account to create or link another login.">
-                <ProfilesPanel profiles={await profileSummaries(supabase, allProfiles)} activeId={activeProfile?.id ?? null} />
+                <ProfilesPanel
+                  profiles={await profileSummaries(supabase, await getSwitcherAccountsAndProfiles(user.id).catch(() => allProfiles))}
+                  activeId={activeProfile?.id ?? null}
+                  currentUserId={user.id}
+                />
               </Section>
             )}
             <Section title="Business" text="Shown at the top of every new invoice. Old invoices keep their details.">

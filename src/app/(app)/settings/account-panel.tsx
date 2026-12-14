@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordInput } from "@/components/ui/password-input";
 import { useActionState } from "react";
 import { Download } from "lucide-react";
 import { signOut, updatePassword, type AuthState } from "@/app/(auth)/actions";
@@ -17,7 +18,7 @@ export function AccountPanel({ email }: { email: string }) {
         </p>
         <form action={action} className="mt-6 flex flex-col gap-4 sm:max-w-sm">
           <Field label="New password" htmlFor="password" helper="At least 8 characters.">
-            <Input id="password" name="password" type="password" minLength={8} autoComplete="new-password" />
+            <PasswordInput id="password" name="password" minLength={8} autoComplete="new-password" />
           </Field>
           {state?.error && (
             <p role="alert" className="text-sm text-danger">

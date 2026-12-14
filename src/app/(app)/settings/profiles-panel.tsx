@@ -7,15 +7,27 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
-import { ProfileAvatar } from "@/components/shell/profile-switcher";
+import { ProfileAvatar, switchToLinkedLogin } from "@/components/shell/profile-switcher";
 import { AddAccountDialog } from "@/components/shell/add-account-dialog";
 import { deleteBusinessProfile, switchBusinessProfile, updateBusinessProfile } from "@/lib/actions/business-profiles";
 import type { ProfileSummary } from "@/lib/profile/mapping";
+import { cn } from "@/lib/utils";
 
 const TEMPLATE_NAMES: Record<string, string> = { default: "Classic", "proforma-corporate": "Proforma Corporate" };
 
-/** Every profile on this login: switch, rename, or change its default template and prefix. */
-export function ProfilesPanel({ profiles, activeId }: { profiles: ProfileSummary[]; activeId: string | null }) {
+/**
+ * Every profile on this login and on linked logins. Any of them can be switched to; profiles on the
+ * signed-in login can also be renamed, retemplated or deleted (linked ones after switching to them).
+ */
+export function ProfilesPanel({
+  profiles,
+  activeId,
+  currentUserId,
+}: {
+  profiles: ProfileSummary[];
+  activeId: string | null;
+  currentUserId: string;
+}) {
   const router = useRouter();
   const [editing, setEditing] = useState<ProfileSummary | null>(null);
   const [adding, setAdding] = useState(false);
@@ -24,8 +36,18 @@ export function ProfilesPanel({ profiles, activeId }: { profiles: ProfileSummary
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
 
+  const ownCount = profiles.filter((p) => p.ownerUserId === currentUserId).length;
+  const multiLogin = new Set(profiles.map((p) => p.ownerUserId)).size > 1;
+
   function switchTo(p: ProfileSummary) {
     start(async () => {
+      // Same paths as the top-left switcher: a linked login switches the signed-in account too.
+      if (p.ownerUserId && p.ownerUserId !== currentUserId) {
+        const err = await switchToLinkedLogin(p.ownerUserId, p.id);
+        if (err) return void toast.error(err);
+        window.location.assign("/settings?tab=profile");
+        return;
+      }
       const res = await switchBusinessProfile(p.id);
       if (!res.ok) return void toast.error(res.error);
       toast.success(`Switched to ${p.label}. The settings below are now ${p.label}'s.`);
@@ -33,7 +55,10 @@ export function ProfilesPanel({ profiles, activeId }: { profiles: ProfileSummary
     });
   }
 
-  const fallbackLabel = (doomed: ProfileSummary) => (profiles.find((p) => p.id !== doomed.id && p.isDefault) ?? profiles.find((p) => p.id !== doomed.id))?.label ?? "another profile";
+  const fallbackLabel = (doomed: ProfileSummary) => {
+    const same = profiles.filter((p) => p.id !== doomed.id && p.ownerUserId === doomed.ownerUserId);
+    return (same.find((p) => p.isDefault) ?? same[0])?.label ?? "another profile";
+  };
 
   function remove() {
     if (!removing) return;
@@ -76,6 +101,7 @@ export function ProfilesPanel({ profiles, activeId }: { profiles: ProfileSummary
       <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
         {profiles.map((p) => {
           const active = p.id === activeId;
+          const own = p.ownerUserId === currentUserId;
           return (
             <li key={p.id} data-name="profile-row" className="flex items-center gap-3 bg-surface px-3 py-3">
               <ProfileAvatar profile={p} size={36} />
@@ -84,6 +110,17 @@ export function ProfilesPanel({ profiles, activeId }: { profiles: ProfileSummary
                   <span className="truncate text-sm font-medium text-ink">{p.label}</span>
                   {active && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent">Active</span>}
                   {p.isDefault && <span className="rounded-full border border-border px-2 py-0.5 text-[11px] text-ink-3">Main</span>}
+                  {multiLogin && p.ownerEmail && (
+                    <span
+                      title={p.ownerEmail}
+                      className={cn(
+                        "max-w-full truncate rounded-full border px-2 py-0.5 text-[11px]",
+                        own ? "border-accent/30 text-accent" : "border-border text-ink-3",
+                      )}
+                    >
+                      {p.ownerEmail}
+                    </span>
+                  )}
                 </p>
                 <p className="truncate text-xs text-ink-3">
                   {p.businessName} · {p.invoicePrefix} · {TEMPLATE_NAMES[p.defaultTemplateId] ?? p.defaultTemplateId}
@@ -94,10 +131,12 @@ export function ProfilesPanel({ profiles, activeId }: { profiles: ProfileSummary
                   Switch
                 </Button>
               )}
-              <Button size="icon-sm" variant="ghost" aria-label={`Edit ${p.label}`} onClick={() => setEditing(p)}>
-                <Pencil aria-hidden />
-              </Button>
-              {!p.isDefault && profiles.length > 1 && (
+              {own && (
+                <Button size="icon-sm" variant="ghost" aria-label={`Edit ${p.label}`} onClick={() => setEditing(p)}>
+                  <Pencil aria-hidden />
+                </Button>
+              )}
+              {own && !p.isDefault && ownCount > 1 && (
                 <Button
                   size="icon-sm"
                   variant="ghost"

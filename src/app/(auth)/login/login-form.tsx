@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordInput } from "@/components/ui/password-input";
 import { useState } from "react";
 import { authClient } from "@/lib/auth/client";
 import { getLoginHelp, sendMagicLink, sendPasswordReset } from "../actions";
@@ -226,10 +227,9 @@ export function LoginForm({
         </Field>
         {showPassword && (
           <Field label="Password" htmlFor="password" helper={mode === "signup" ? "At least 8 characters." : undefined}>
-            <Input
+            <PasswordInput
               id="password"
               name="password"
-              type="password"
               required
               minLength={mode === "signup" ? 8 : undefined}
               autoComplete={mode === "signup" ? "new-password" : "current-password"}

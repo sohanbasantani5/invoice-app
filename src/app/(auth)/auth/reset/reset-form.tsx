@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordInput } from "@/components/ui/password-input";
 import { useState } from "react";
 import Link from "next/link";
 import { authClient } from "@/lib/auth/client";
@@ -48,10 +49,10 @@ export function ResetForm({ token, linkError = null }: { token: string; linkErro
     <form onSubmit={handleSubmit} method="post" className="flex w-full max-w-sm flex-col gap-4">
       <h1 className="text-display">Set a new password</h1>
       <Field label="New password" htmlFor="password" helper="At least 8 characters.">
-        <Input id="password" name="password" type="password" minLength={8} required autoComplete="new-password" disabled={!usable} />
+        <PasswordInput id="password" name="password" minLength={8} required autoComplete="new-password" disabled={!usable} />
       </Field>
       <Field label="Confirm new password" htmlFor="confirm">
-        <Input id="confirm" name="confirm" type="password" minLength={8} required autoComplete="new-password" disabled={!usable} />
+        <PasswordInput id="confirm" name="confirm" minLength={8} required autoComplete="new-password" disabled={!usable} />
       </Field>
       {state?.error && (
         <p role="alert" className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">

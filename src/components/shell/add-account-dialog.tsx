@@ -5,6 +5,7 @@
 //      profile, linked to this one.
 //   B. Sign in to an existing login to link it (email + password, or Google).
 
+import { PasswordInput } from "@/components/ui/password-input";
 import { useState, useTransition } from "react";
 import { ArrowLeft, Link2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
@@ -162,10 +163,10 @@ export function AddAccountDialog({ open, onOpenChange }: { open: boolean; onOpen
                 <Input id="na-label" name="profileLabel" maxLength={60} placeholder="Mohan Lal" required />
               </Field>
               <Field label="Password" htmlFor="na-pass" helper="At least 8 characters.">
-                <Input id="na-pass" name="password" type="password" minLength={8} autoComplete="new-password" required />
+                <PasswordInput id="na-pass" name="password" minLength={8} autoComplete="new-password" required />
               </Field>
               <Field label="Confirm password" htmlFor="na-confirm">
-                <Input id="na-confirm" name="confirm" type="password" minLength={8} autoComplete="new-password" required />
+                <PasswordInput id="na-confirm" name="confirm" minLength={8} autoComplete="new-password" required />
               </Field>
             </div>
             <Field label="Business / legal name" htmlFor="na-name" badge="required">
@@ -215,7 +216,7 @@ export function AddAccountDialog({ open, onOpenChange }: { open: boolean; onOpen
                 <Input id="la-email" name="email" type="email" autoComplete="username" required />
               </Field>
               <Field label="Password" htmlFor="la-pass">
-                <Input id="la-pass" name="password" type="password" autoComplete="current-password" required />
+                <PasswordInput id="la-pass" name="password" autoComplete="current-password" required />
               </Field>
               {error && (
                 <p role="alert" className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
