@@ -24,6 +24,7 @@ import { StatusPill } from "../status-pill";
 import { EmailButton } from "../email-button";
 import { calcDocument, formToDocument } from "@/lib/invoice/document";
 import { buildPaperModel } from "@/lib/invoice/paper-model";
+import { applySellerOverride } from "@/lib/invoice/seller-override";
 import { complianceChecklist } from "@/lib/invoice/compliance";
 import { chargesTax } from "@/lib/invoice/doc-type";
 import { saveInvoice, type SaveMode } from "@/lib/actions/invoice";
@@ -108,30 +109,10 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
   // eslint-disable-next-line react-hooks/refs -- compare against the last saved snapshot on every render
   const dirty = stable(values) !== lastSaved.current;
 
-  const effectiveSeller = useMemo(() => {
-    const ov = values.seller_override;
-    if (!ov || values.template_id !== "proforma-corporate") return seller;
-    const merged: SellerSnapshot = { ...seller };
-    if (ov.business_name && ov.business_name.trim() !== "") {
-      const cleanName = ov.business_name.trim().replace(/^For\s+/i, "");
-      merged.business_name = cleanName;
-      merged.legal_name = cleanName;
-    }
-    if (ov.signatory_designation && ov.signatory_designation.trim() !== "") {
-      merged.signatory_designation = ov.signatory_designation.trim();
-    }
-    if (ov.company_stamp && ov.company_stamp.trim() !== "") {
-      merged.company_stamp = ov.company_stamp.trim();
-    }
-    if (ov.pi_number && ov.pi_number.trim() !== "") {
-      merged.pi_number = ov.pi_number.trim();
-    }
-    if (ov.proforma_invoice_no && ov.proforma_invoice_no.trim() !== "") {
-      merged.proforma_invoice_no = ov.proforma_invoice_no.trim();
-    }
-    merged.show_stamp_name = Boolean(ov.show_stamp_name);
-    return merged;
-  }, [seller, values.seller_override, values.template_id]);
+  const effectiveSeller = useMemo(
+    () => applySellerOverride(seller, values.seller_override, values.template_id),
+    [seller, values.seller_override, values.template_id],
+  );
 
   const doc = useMemo(() => formToDocument(preview, effectiveSeller, { status, amountPaidPaise }), [preview, effectiveSeller, status, amountPaidPaise]);
   const calc = useMemo(() => calcDocument(doc), [doc]);
@@ -228,18 +209,32 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
   const download = useCallback(async () => {
     setDownloading(true);
     try {
-      const d = formToDocument(getValues(), seller, { status, amountPaidPaise });
+      // Flush unsaved edits first so the file matches what is stored (and what reopening shows).
+      if (inflight.current) await inflight.current.catch(() => false);
+      const pending = getValues();
+      const meaningful = !!pending.buyer?.name?.trim() || pending.lines.some((l) => l.name?.trim());
+      if (meaningful && stable(pending) !== lastSaved.current) {
+        const ok = await save(status === "draft" ? "autosave" : "save");
+        if (!ok) {
+          toast.error("Couldn't save your latest changes, so the PDF wasn't downloaded. Fix the highlighted field and try again.");
+          return;
+        }
+      }
+      // Same seller merge as the live preview, so Proforma Corporate overrides reach the PDF.
+      const v = getValues();
+      const d = formToDocument(v, applySellerOverride(seller, v.seller_override, v.template_id), { status, amountPaidPaise });
       const m = buildPaperModel(d, calcDocument(d));
       const qrUrl = m.payment.upiText ? await qrDataUrl(m.payment.upiText) : null;
       const { downloadInvoicePdf, pdfFileName } = await import("../pdf/download");
       await downloadInvoicePdf(m, { ...fileAssets, qrDataUrl: qrUrl }, pdfFileName(d.invoice_number, d.buyer.name), d.template_id);
     } catch (e) {
-      toast.error("Couldn't create the PDF. Try the print view instead.");
+      const reason = e instanceof Error && e.message ? ` (${e.message})` : "";
+      toast.error(`Couldn't create the PDF${reason}. Try the print view instead.`);
       console.error(e);
     } finally {
       setDownloading(false);
     }
-  }, [getValues, seller, status, amountPaidPaise, fileAssets]);
+  }, [getValues, save, seller, status, amountPaidPaise, fileAssets]);
 
   // Opened from the list's "Download PDF" (?download=1).
   useEffect(() => {

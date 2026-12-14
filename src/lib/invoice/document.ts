@@ -8,6 +8,7 @@ import { chargesTax } from "./doc-type";
 import type { BuyerSnapshot, InvoiceDocument, InvoiceLine, SellerSnapshot, ShipTo } from "./types";
 import { paiseToInput, parseRupeesToPaise } from "@/lib/format";
 import { normalizeCode } from "@/lib/validation/india";
+import { applySellerOverride, sellerOverrideToForm } from "./seller-override";
 
 const nul = (v: string | null | undefined) => {
   const t = (v ?? "").trim();
@@ -170,7 +171,9 @@ export function rowToDocument(row: InvoiceRow, items: InvoiceItemRow[]): Invoice
     reference: row.reference,
     reference_date: row.reference_date ?? null,
     is_proforma: Boolean(row.is_proforma),
-    seller: (row.seller ?? {}) as SellerSnapshot,
+    // Proforma Corporate overrides live inside the seller snapshot; apply them so every saved view
+    // (preview, print, PDF download, email) prints exactly what the editor showed.
+    seller: applySellerOverride((row.seller ?? {}) as SellerSnapshot, (row.seller as SellerSnapshot | null)?.seller_override, row.template_id || "default"),
     buyer: (row.buyer ?? {}) as BuyerSnapshot,
     ship_to: (row.ship_to ?? null) as ShipTo | null,
     lines: [...items]
@@ -225,6 +228,7 @@ export function documentToForm(doc: InvoiceDocument, clientId: string | null): I
     reference: doc.reference ?? "",
     reference_date: doc.reference_date ?? "",
     is_proforma: Boolean(doc.is_proforma),
+    seller_override: sellerOverrideToForm(doc.seller?.seller_override),
     client_id: clientId,
     save_client: true,
     buyer: buyerFormFromClient(doc.buyer),

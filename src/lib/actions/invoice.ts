@@ -11,6 +11,7 @@ import type { ClientRow, InvoiceItemRow, InvoiceRow, InvoiceStatus, Json } from 
 import { parseRupeesToPaise, todayISO } from "@/lib/format";
 import { lastPaymentMethod } from "@/lib/invoice/load";
 import { buildPaymentInsert } from "@/lib/invoice/payment-math";
+import { normalizeSellerOverride } from "@/lib/invoice/seller-override";
 
 export type SaveMode = "autosave" | "save" | "send";
 export type SaveResult =
@@ -56,10 +57,13 @@ export async function saveInvoice(
     if (data.status === "cancelled") return { ok: false, error: "Cancelled invoices are read-only. Change the status to reopen it." };
     existing = data;
   }
-  const seller: SellerSnapshot =
+  const baseSeller: SellerSnapshot =
     existing && existing.status !== "draft" && !opts.refreshSeller
       ? (existing.seller as SellerSnapshot)
       : sellerFromProfile(profile);
+  // Proforma Corporate overrides are per invoice: keep them inside the stored seller snapshot
+  // (raw, not merged) so reopening, viewing, printing and downloading all see the same values.
+  const seller: SellerSnapshot = { ...baseSeller, seller_override: normalizeSellerOverride(v.seller_override) };
 
   // Client: create or update the saved client when "Save client for next time" is on.
   let clientId = v.client_id;
@@ -121,6 +125,8 @@ export async function saveInvoice(
     reverse_charge: doc.doc_type === "tax_invoice" ? doc.reverse_charge : false,
     currency: doc.currency,
     reference: doc.reference,
+    reference_date: doc.reference_date,
+    is_proforma: doc.is_proforma,
     seller,
     buyer: doc.buyer,
     ship_to: doc.ship_to,
@@ -171,6 +177,16 @@ export async function saveInvoice(
     if (error.code === "23505")
       return { ok: false, error: `Invoice number ${invoiceNumber} is already used. Pick another.`, field: "invoice_number" };
     return { ok: false, error: "Couldn't save. " + error.message };
+  }
+
+  // The deployed save_invoice() does not write these columns, so set them explicitly. Without this
+  // the chosen template (e.g. Proforma Corporate), the proforma flag and reference date were lost.
+  {
+    const { error: extraError } = await supabase
+      .from("invoices")
+      .update({ template_id: invoice.template_id, is_proforma: Boolean(doc.is_proforma), reference_date: doc.reference_date ?? null })
+      .eq("id", id);
+    if (extraError) return { ok: false, error: "Saved the invoice but couldn't store its template. " + extraError.message };
   }
 
   // The RPC persists `status` atomically (new rows and ON CONFLICT updates). This secondary

@@ -3,10 +3,15 @@ import type { PaymentMethod, ProfileRow } from "@/types/database";
 import type { SellerSnapshot } from "./types";
 import type { EmailConfig } from "./email";
 import { financialYear, formatInvoiceNumber } from "./numbering";
+import { resolveBrandingAssets } from "@/lib/pdf/images";
 
 type DB = any;
 
-/** Signed URLs (1h) for the logo and signature in the private branding bucket. */
+/**
+ * Logo and signature for the preview and PDF. Signed (1h) /api/branding URLs are resolved on the server
+ * to data: URIs, so the PDF never depends on a relative URL or private-blob auth in the browser.
+ * An image that can't be inlined keeps its signed URL; one that fails entirely is simply hidden.
+ */
 export async function brandingUrls(supabase: DB, seller: SellerSnapshot) {
   const sign = async (p: string | null | undefined) =>
     p ? ((await supabase.storage.from("branding").createSignedUrl(p, 3600)).data?.signedUrl ?? null) : null;
@@ -14,7 +19,7 @@ export async function brandingUrls(supabase: DB, seller: SellerSnapshot) {
     seller.show_logo === false ? null : sign(seller.logo_path),
     sign(seller.signature_path),
   ]);
-  return { logoUrl, signatureUrl };
+  return resolveBrandingAssets({ logoUrl, signatureUrl });
 }
 
 /** The number the next saved invoice will most likely get (the final one is assigned on save). */

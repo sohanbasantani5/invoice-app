@@ -30,6 +30,18 @@ export type SellerSnapshot = {
   template_accent?: TemplateAccent;
   default_template_id?: string;
   show_logo?: boolean;
+  /** Per-invoice Proforma Corporate overrides, stored inside the seller snapshot (no extra column). */
+  seller_override?: SellerOverride | null;
+};
+
+/** Editor fields that override the seller on the Proforma Corporate template. */
+export type SellerOverride = {
+  business_name?: string | null;
+  company_stamp?: string | null;
+  show_stamp_name?: boolean | null;
+  signatory_designation?: string | null;
+  pi_number?: string | null;
+  proforma_invoice_no?: string | null;
 };
 
 /** Copied from the client when the invoice is saved. */
