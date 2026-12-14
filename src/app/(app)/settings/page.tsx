@@ -76,7 +76,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         {tab === "profile" && (
           <>
             {allProfiles.length > 0 && (
-              <Section title="Profiles" text="Separate businesses under this one login. Each has its own invoices, clients, items, numbering, logo and signature.">
+              <Section title="Profiles" text="Your business profiles. Each has its own invoices, clients, items, numbering, logo and signature. Use Add account to create or link another login.">
                 <ProfilesPanel profiles={await profileSummaries(supabase, allProfiles)} activeId={activeProfile?.id ?? null} />
               </Section>
             )}

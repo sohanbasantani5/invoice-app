@@ -171,7 +171,7 @@ function ProfileList({
         >
           <Plus className="size-4 stroke-[1.75]" />
         </span>
-        Add account or profile
+        Add account
       </button>
     </div>
   );

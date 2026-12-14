@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
 import { ProfileAvatar } from "@/components/shell/profile-switcher";
-import { AddProfileDialog } from "@/components/shell/add-profile-dialog";
+import { AddAccountDialog } from "@/components/shell/add-account-dialog";
 import { deleteBusinessProfile, switchBusinessProfile, updateBusinessProfile } from "@/lib/actions/business-profiles";
 import type { ProfileSummary } from "@/lib/profile/mapping";
 
@@ -117,7 +117,7 @@ export function ProfilesPanel({ profiles, activeId }: { profiles: ProfileSummary
       </ul>
       <div>
         <Button variant="secondary" onClick={() => setAdding(true)}>
-          <Plus aria-hidden /> Add new profile
+          <Plus aria-hidden /> Add account
         </Button>
       </div>
 
@@ -197,7 +197,7 @@ export function ProfilesPanel({ profiles, activeId }: { profiles: ProfileSummary
           </form>
         )}
       </Dialog>
-      <AddProfileDialog open={adding} onOpenChange={setAdding} />
+      <AddAccountDialog open={adding} onOpenChange={setAdding} />
     </div>
   );
 }

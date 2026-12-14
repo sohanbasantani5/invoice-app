@@ -1,12 +1,12 @@
 "use client";
 
-// "+ Add account or profile":
-//   A. Create new — a separate login (own email + password) with its first business profile, linked
-//      to this one; or a quick sub-profile under the current login.
+// "+ Add account":
+//   A. Create new — a separate login (own email + password, or Google) with its first business
+//      profile, linked to this one.
 //   B. Sign in to an existing login to link it (email + password, or Google).
 
 import { useState, useTransition } from "react";
-import { ArrowLeft, Building2, Link2, UserPlus } from "lucide-react";
+import { ArrowLeft, Link2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,6 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { STATES } from "@/lib/india/states";
 import { authClient } from "@/lib/auth/client";
 import { startGoogleLink } from "@/lib/actions/account-links";
-import { AddProfileDialog } from "./add-profile-dialog";
 
 type Step = "choose" | "account" | "link";
 
@@ -54,7 +53,6 @@ function Choice({ icon: Icon, title, text, onClick }: { icon: typeof UserPlus; t
 
 export function AddAccountDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const [step, setStep] = useState<Step>("choose");
-  const [subProfile, setSubProfile] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -112,7 +110,7 @@ export function AddAccountDialog({ open, onOpenChange }: { open: boolean; onOpen
     });
   }
 
-  const title = step === "account" ? "Create a new account" : step === "link" ? "Link an existing account" : "Add account or profile";
+  const title = step === "account" ? "Create a new account" : step === "link" ? "Link an existing account" : "Add account";
   const description =
     step === "account"
       ? "A separate login with its own email and password, linked to this one so you can switch with one tap."
@@ -138,20 +136,22 @@ export function AddAccountDialog({ open, onOpenChange }: { open: boolean; onOpen
               text="Own email and password (or Google). The owner can sign in to it directly on any device."
               onClick={() => setStep("account")}
             />
-            <Choice
-              icon={Building2}
-              title="Profile under this login"
-              text="A separate business with its own invoices and numbering, using your current sign-in."
-              onClick={() => {
-                close(false);
-                setSubProfile(true);
-              }}
-            />
             <p className="mt-2 text-[11px] font-medium tracking-[0.12em] text-ink-3 uppercase">Already has an account</p>
             <Choice icon={Link2} title="Sign in to an existing account" text="Link it with its email and password, or with Google." onClick={() => setStep("link")} />
           </div>
         )}
 
+        {step === "account" && (
+          <div className="mb-4 flex flex-col gap-3">
+            <Button variant="secondary" onClick={linkGoogle} disabled={pending}>
+              Continue with Google
+            </Button>
+            <p className="text-xs text-ink-3">A new Google account is set up and linked here; then it signs in with Google on any device.</p>
+            <div className="flex items-center gap-3 text-xs text-ink-3">
+              <span className="h-px flex-1 bg-border" /> or with email and password <span className="h-px flex-1 bg-border" />
+            </div>
+          </div>
+        )}
         {step === "account" && (
           <form onSubmit={createAccount} className="flex flex-col gap-4" noValidate>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -235,7 +235,6 @@ export function AddAccountDialog({ open, onOpenChange }: { open: boolean; onOpen
           </div>
         )}
       </Dialog>
-      <AddProfileDialog open={subProfile} onOpenChange={setSubProfile} />
     </>
   );
 }
