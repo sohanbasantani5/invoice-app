@@ -74,7 +74,8 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
     terms: profile?.default_terms ?? "",
     show_bank: true,
     show_upi_qr: true,
-    show_signature: true,
+    // New non-proforma invoices default to no signature (electronic-document notice); proforma keeps it.
+    show_signature: profile?.default_template_id === "proforma-corporate",
     template_id: profile?.default_template_id ?? "default",
   };
 
