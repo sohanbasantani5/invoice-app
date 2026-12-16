@@ -11,7 +11,7 @@ import { STATES } from "@/lib/india/states";
 import { invoiceNumberError } from "@/lib/validation/india";
 import { addDaysISO, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { isProformaInvoice, proformaNotesFor } from "@/lib/invoice/proforma-notes";
+import { GENERIC_DEFAULT_NOTES, PROFORMA_DEFAULT_NOTES, isProformaInvoice, proformaNotesFor } from "@/lib/invoice/proforma-notes";
 
 export function DetailsCard({
   gstStatus,
@@ -39,19 +39,42 @@ export function DetailsCard({
   });
   const taxInvoice = docType === "tax_invoice";
 
-  // Becoming a proforma (template, document type or the switch) fills in the proforma notes,
-  // unless the user already wrote their own. A new invoice that starts as proforma gets them too.
+  // Standard and proforma notes are two separate buffers. The form keeps one `notes` field (what is
+  // saved and previewed); switching between proforma and any other template swaps which buffer it
+  // shows, so proforma wording never lands on a regular invoice and standard notes are never lost.
   const proforma = isProformaInvoice({ is_proforma: isProforma, template_id: templateId });
-  const wasProforma = useRef<boolean | null>(null);
+  const notesValue = useWatch({ control, name: "notes" }) ?? "";
+  const buffers = useRef<{ mode: boolean; standard: string; proforma: string } | null>(null);
   useEffect(() => {
-    const before = wasProforma.current;
-    wasProforma.current = proforma;
     if (part !== "all" && part !== "meta") return; // one part owns the notes rule
-    if (!proforma || before === true || (before === null && !isNew)) return;
-    const next = proformaNotesFor(getValues("notes"));
-    if (next !== null) setValue("notes", next, { shouldDirty: true });
-  }, [proforma, isNew, getValues, setValue, part]);
-  const rates = (lines ?? []).filter((l) => l.name?.trim()).map((l) => Number(l.gst_rate) || 0);
+    let b = buffers.current;
+    if (b === null) {
+      // First run: the current notes belong to whichever mode this invoice is in now.
+      const current = getValues("notes") ?? "";
+      b = proforma
+        ? { mode: true, standard: GENERIC_DEFAULT_NOTES, proforma: PROFORMA_DEFAULT_NOTES }
+        : { mode: false, standard: current, proforma: PROFORMA_DEFAULT_NOTES };
+      if (proforma) {
+        const t = current.trim();
+        if (!isNew) b.proforma = t === "" ? PROFORMA_DEFAULT_NOTES : current;
+        else {
+          const filled = proformaNotesFor(current); // null = user's own default notes, keep them
+          b.proforma = filled ?? current;
+          if (filled === null) b.standard = current;
+        }
+        if (b.proforma !== current) setValue("notes", b.proforma, { shouldDirty: isNew });
+      }
+      buffers.current = b;
+      return;
+    }
+    if (b.mode !== proforma) {
+      b.mode = proforma;
+      setValue("notes", proforma ? b.proforma : b.standard, { shouldDirty: true });
+      return;
+    }
+    if (proforma) b.proforma = notesValue;
+    else b.standard = notesValue;
+  }, [proforma, notesValue, isNew, getValues, setValue, part]);  const rates = (lines ?? []).filter((l) => l.name?.trim()).map((l) => Number(l.gst_rate) || 0);
   const chips = [
     { label: "On receipt", days: 0 },
     { label: "7 days", days: 7 },

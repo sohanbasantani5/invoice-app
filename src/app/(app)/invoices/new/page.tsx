@@ -70,7 +70,7 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
     tds_rate: "",
     tds_label: "TDS",
     tds_paise: 0,
-    notes: profile?.default_notes ?? "",
+    notes: profile?.default_notes ?? "Thank you for your business.",
     terms: profile?.default_terms ?? "",
     show_bank: true,
     show_upi_qr: true,
