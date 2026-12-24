@@ -10,7 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { SectionVariantContext } from "./section";
 import { ChipPanels } from "./chip-panels";
-import { BillTo } from "./bill-to";
+import { BillTo, BILL_TO_EXPAND_EVENT } from "./bill-to";
 import { DetailsCard } from "./details-card";
 import { ItemsTable } from "./items-table";
 import { Ticker, TotalsCard } from "./totals-card";
@@ -319,6 +319,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
         items={checklist}
         onOpenSection={(f) => {
           if (f.startsWith("seller")) document.getElementById("from")?.scrollIntoView({ behavior: "smooth", block: "center" });
+          if (f.startsWith("buyer")) document.dispatchEvent(new Event(BILL_TO_EXPAND_EVENT));
         }}
       />
       <Menu

@@ -10,6 +10,9 @@ import { buildSignatureState, type SignatureState } from "./signature";
 import { extractPanFromGstin } from "@/lib/india/gstin";
 import { stateLabel, stateName } from "@/lib/india/states";
 import { formatDate, formatMoney } from "@/lib/format";
+import { formatClientAddressLines } from "@/lib/address/format-client-address";
+
+export { formatClientAddressLines } from "@/lib/address/format-client-address";
 
 export type PaperParty = { label: string; name: string; lines: string[]; codes: string[] };
 export type PaperRow = {
@@ -136,9 +139,20 @@ export function buildPaperModel(doc: InvoiceDocument, calc: CalcResult): PaperMo
     name: b.name || "Client name",
     lines: [
       b.contact_person ? `Attn: ${b.contact_person}` : "",
-      join([b.address_line1, b.address_line2]),
-      join([b.city, b.pincode], " "),
-      b.state_code ? `State: ${stateLabel(b.state_code)}` : b.country && b.country !== "India" ? b.country : "",
+      ...formatClientAddressLines(
+        {
+          address_line1: b.address_line1,
+          address_line2: b.address_line2,
+          city: b.city,
+          pincode: b.pincode,
+          state_code: b.state_code,
+          country: b.country,
+        },
+        {
+          stateLine: b.state_code ? `State: ${stateLabel(b.state_code)}` : null,
+          includeCountry: !b.state_code,
+        },
+      ),
     ].filter(Boolean),
     codes: [b.gstin ? `GSTIN ${b.gstin}` : "", b.pan ? `PAN ${b.pan}` : ""].filter(Boolean),
   };
@@ -274,12 +288,18 @@ export function buildPaperModel(doc: InvoiceDocument, calc: CalcResult): PaperMo
     },
     billTo: {
       name: (b.name || "Client name").toUpperCase(),
-      addressLines: [
-        b.address_line1,
-        b.address_line2,
-        join([b.city, b.pincode], " "),
-        b.state_code ? `${stateName(b.state_code) ?? ""}, ${b.country || "India"}`.replace(/^, /, "") : b.country || null,
-      ].filter((x): x is string => Boolean(x && x.trim())),
+      addressLines: formatClientAddressLines(
+        {
+          address_line1: b.address_line1,
+          address_line2: b.address_line2,
+          city: b.city,
+          pincode: b.pincode,
+          state_code: b.state_code,
+          country: b.country,
+        },
+        // The corporate template prints State and State Code in its detail column.
+        { includeState: false },
+      ),
       gstin: b.gstin || null,
       pan: b.pan || extractPanFromGstin(b.gstin) || null,
       stateName: stateName(b.state_code) ?? null,

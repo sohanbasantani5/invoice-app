@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 import { X } from "lucide-react";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
@@ -10,7 +10,9 @@ import type { InvoiceFormValues } from "@/lib/validation/invoice";
 import type { ClientRow } from "@/types/database";
 import { buyerFormFromClient } from "@/lib/invoice/document";
 import { gstinWarning, panWarning, pincodeWarning, checkGstin } from "@/lib/validation/india";
-import { EXPORT_STATE_CODE, STATES } from "@/lib/india/states";
+import { EXPORT_STATE_CODE, STATES, stateLabel } from "@/lib/india/states";
+import { parseIndianAddress } from "@/lib/address/parse-indian-address";
+import { formatClientAddressLines } from "@/lib/address/format-client-address";
 
 const CLIENT_TYPES = [
   { value: "individual", label: "Individual" },
@@ -18,6 +20,10 @@ const CLIENT_TYPES = [
   { value: "business_unregistered", label: "Unregistered business" },
   { value: "overseas", label: "Overseas" },
 ] as const;
+
+type BillToView = "auto" | "summary" | "form" | "edit" | "change";
+
+export const BILL_TO_EXPAND_EVENT = "invoice:expand-bill-to";
 
 export function BillTo({
   clients,
@@ -32,7 +38,27 @@ export function BillTo({
   const { register, setValue, control, getValues } = useFormContext<InvoiceFormValues>();
   const [buyer, clientId, saveClient] = useWatch({ control, name: ["buyer", "client_id", "save_client"] });
   const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [initialHasClient] = useState(() => {
+    const existing = getValues("id") || getValues("client_id");
+    return Boolean(existing && getValues("buyer.name")?.trim());
+  });
+  const [view, setView] = useState<BillToView>(initialHasClient ? "auto" : "form");
+  const previousClientId = useRef(clientId);
   const blur = (k: string) => () => setTouched((t) => ({ ...t, [k]: true }));
+
+  useEffect(() => {
+    const expand = () => setView("edit");
+    document.addEventListener(BILL_TO_EXPAND_EVENT, expand);
+    return () => document.removeEventListener(BILL_TO_EXPAND_EVENT, expand);
+  }, []);
+
+  // A client created from the new-client form becomes a saved client after the first save.
+  useEffect(() => {
+    if (clientId && !previousClientId.current && (view === "form" || view === "change")) setView("summary");
+    previousClientId.current = clientId;
+  }, [clientId, view]);
+
+  const showingSummary = view === "summary" || (view === "auto" && initialHasClient);
 
   const options = useMemo<ComboOption<ClientRow>[]>(
     () => clients.map((c) => ({ id: c.id, label: c.name, hint: c.city ?? undefined, value: c })),
@@ -43,7 +69,28 @@ export function BillTo({
     const b = c ? buyerFormFromClient(c) : { ...buyerFormFromClient(null), name };
     setValue("buyer", b, { shouldDirty: true });
     setValue("client_id", c?.id ?? null, { shouldDirty: true });
+    setView(c ? "summary" : "form");
     onClientState(b.client_type === "overseas" ? EXPORT_STATE_CODE : (b.state_code ?? ""));
+  }
+
+  function changeClient() {
+    pick(null);
+    setView("change");
+    setTimeout(() => document.getElementById("buyer-name")?.focus(), 0);
+  }
+
+  function onAddressPaste(event: React.ClipboardEvent<HTMLInputElement>) {
+    const parsed = parseIndianAddress(event.clipboardData.getData("text"));
+    if (!parsed) return;
+
+    event.preventDefault();
+    setValue("buyer.address_line1", parsed.address, { shouldDirty: true });
+    if (parsed.city) setValue("buyer.city", parsed.city, { shouldDirty: true });
+    if (parsed.pincode) setValue("buyer.pincode", parsed.pincode, { shouldDirty: true });
+    if (parsed.stateCode) {
+      setValue("buyer.state_code", parsed.stateCode, { shouldDirty: true });
+      onClientState(parsed.stateCode);
+    }
   }
 
   function onGstinBlur() {
@@ -64,8 +111,62 @@ export function BillTo({
   const overseas = type === "overseas";
   const r = register;
 
+  const summaryAddress = formatClientAddressLines(
+    {
+      address_line1: buyer?.address_line1,
+      address_line2: buyer?.address_line2,
+      city: buyer?.city,
+      pincode: buyer?.pincode,
+      state_code: buyer?.state_code,
+      country: buyer?.country,
+    },
+    { includeState: false, includeCountry: false },
+  );
+  const summaryState = buyer?.state_code
+    ? stateLabel(buyer.state_code) || buyer.state_code
+    : buyer?.country && buyer.country !== "India"
+      ? buyer.country
+      : "";
+  const summaryTax = [
+    buyer?.gstin ? `GSTIN: ${buyer.gstin}` : "",
+    buyer?.pan ? `PAN: ${buyer.pan}` : "",
+  ].filter(Boolean);
+  const summaryContact = [buyer?.email, buyer?.phone].filter(Boolean);
+
+  const headerAction = showingSummary ? (
+    <div className="flex items-center gap-3">
+      <button type="button" onClick={() => setView("edit")} className="text-xs font-medium text-accent hover:underline">
+        Edit
+      </button>
+      <button type="button" onClick={changeClient} className="text-xs font-medium text-ink-2 hover:text-ink hover:underline">
+        Change
+      </button>
+    </div>
+  ) : view === "edit" ? (
+    <button type="button" onClick={() => setView("summary")} className="text-xs font-medium text-accent hover:underline">
+      Done
+    </button>
+  ) : null;
+
   return (
-    <Section id="bill-to" title="Bill to" summary={buyer?.name || "No client yet"}>
+    <Section id="bill-to" title="Bill to" summary={buyer?.name || "No client yet"} action={headerAction}>
+      {showingSummary ? (
+        <div className="rounded-xl border border-border bg-surface-2/40 px-4 py-3">
+          <div className="font-semibold text-ink">{buyer?.name || "Client name"}</div>
+          {summaryAddress.length > 0 && <div className="mt-1 text-sm text-ink-2">{summaryAddress.join(", ")}</div>}
+          {(summaryState || summaryTax.length > 0 || summaryContact.length > 0) && (
+            <div className="mt-2 flex flex-col gap-0.5 text-sm text-ink-2">
+              {summaryState && <div>State: {summaryState}</div>}
+              {summaryTax.map((line) => (
+                <div key={line}>{line}</div>
+              ))}
+              {summaryContact.map((line) => (
+                <div key={line}>{line}</div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
       <div className="flex flex-col gap-5">
         <Field label="Client / company name" htmlFor="buyer-name" badge="required">
           <div className="flex gap-2">
@@ -132,8 +233,19 @@ export function BillTo({
           <Field label="PAN" htmlFor="buyer-pan" badge="optional" warning={touched.pan ? panWarning(buyer?.pan) : null}>
             <Input id="buyer-pan" className="font-mono uppercase" maxLength={10} placeholder="ABCDE1234F" {...r("buyer.pan", { onBlur: blur("pan") })} />
           </Field>
-          <Field label="Address" htmlFor="buyer-address" badge="optional" className="sm:col-span-2">
-            <Input id="buyer-address" placeholder="Office 12, Andheri East" {...r("buyer.address_line1")} />
+          <Field
+            label="Address"
+            htmlFor="buyer-address"
+            badge="optional"
+            className="sm:col-span-2"
+            helper="Paste a full address to auto-fill City, PIN & State."
+          >
+            <Input
+              id="buyer-address"
+              placeholder="Office 12, Andheri East"
+              {...r("buyer.address_line1")}
+              onPaste={onAddressPaste}
+            />
           </Field>
           <Field label="Address line 2" htmlFor="buyer-address2" badge="optional" className="sm:col-span-2">
             <Input id="buyer-address2" placeholder="Near metro station" {...r("buyer.address_line2")} />
@@ -178,6 +290,7 @@ export function BillTo({
           {clientId ? "Update this client's saved details" : "Save client for next time"}
         </label>
       </div>
+      )}
     </Section>
   );
 }

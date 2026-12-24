@@ -111,6 +111,8 @@ test.describe("invoice flow", () => {
     await page.getByRole("button", { name: "More actions" }).click();
     await page.getByRole("menuitem", { name: "Duplicate" }).click();
     await expect(page).toHaveURL(/\/invoices\/new\?from=/);
+    await expect(page.locator("#bill-to")).toContainText(client);
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(page.locator("#buyer-name:visible")).toHaveValue(client);
   });
 });
