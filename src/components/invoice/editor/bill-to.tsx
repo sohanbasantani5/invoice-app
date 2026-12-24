@@ -13,6 +13,7 @@ import { gstinWarning, panWarning, pincodeWarning, checkGstin } from "@/lib/vali
 import { EXPORT_STATE_CODE, STATES, stateLabel } from "@/lib/india/states";
 import { parseIndianAddress } from "@/lib/address/parse-indian-address";
 import { formatClientAddressLines } from "@/lib/address/format-client-address";
+import { cleanTaxId } from "@/lib/invoice/tax-ids";
 
 const CLIENT_TYPES = [
   { value: "individual", label: "Individual" },
@@ -95,7 +96,9 @@ export function BillTo({
 
   function onGstinBlur() {
     blur("gstin")();
-    const g = checkGstin(getValues("buyer.gstin") ?? "");
+    const gstin = cleanTaxId(getValues("buyer.gstin"));
+    if (!gstin) return;
+    const g = checkGstin(gstin);
     if (!g.ok) return;
     if (!getValues("buyer.state_code")) {
       setValue("buyer.state_code", g.stateCode, { shouldDirty: true });
@@ -108,6 +111,8 @@ export function BillTo({
 
   const type = buyer?.client_type ?? "individual";
   const gstNeeded = taxInvoice && type === "business_registered";
+  const buyerGstin = cleanTaxId(buyer?.gstin);
+  const buyerPan = cleanTaxId(buyer?.pan);
   const overseas = type === "overseas";
   const r = register;
 
@@ -128,8 +133,8 @@ export function BillTo({
       ? buyer.country
       : "";
   const summaryTax = [
-    buyer?.gstin ? `GSTIN: ${buyer.gstin}` : "",
-    buyer?.pan ? `PAN: ${buyer.pan}` : "",
+    buyerGstin ? `GSTIN: ${buyerGstin}` : "",
+    buyerPan ? `PAN: ${buyerPan}` : "",
   ].filter(Boolean);
   const summaryContact = [buyer?.email, buyer?.phone].filter(Boolean);
 
@@ -218,7 +223,7 @@ export function BillTo({
             label="GSTIN"
             htmlFor="buyer-gstin"
             badge={gstNeeded ? "gst" : "optional"}
-            badgeHighlight={gstNeeded && !buyer?.gstin}
+            badgeHighlight={gstNeeded && !buyerGstin}
             helper="Needed if your client is GST-registered, so they can claim credit."
             warning={touched.gstin ? gstinWarning(buyer?.gstin) : null}
           >

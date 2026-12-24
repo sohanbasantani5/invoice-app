@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as m from "motion/react-m";
-import { Ban, BellRing, Copy, Download, IndianRupee, MoreHorizontal, Pencil, Send, Trash2 } from "lucide-react";
+import { Ban, BellRing, Copy, Download, Eye, IndianRupee, MoreHorizontal, Pencil, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { StatusPill } from "@/components/invoice/status-pill";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
@@ -61,6 +61,7 @@ function ReminderNote({ count, lastAt }: { count: number; lastAt: string | null 
 // Rarely used, so they are fetched when first opened instead of weighing down every page load.
 const DeleteInvoicesDialog = dynamic(() => import("@/components/invoice/delete-invoices").then((m) => m.DeleteInvoicesDialog));
 const PayDialog = dynamic(() => import("@/components/invoice/pay-dialog").then((m) => m.PayDialog));
+const QuickPreviewDialog = dynamic(() => import("@/components/invoice/quick-preview-dialog").then((m) => m.QuickPreviewDialog));
 
 /** Stagger 30ms when rows first mount, max 8 rows; refetches keep mounted rows still (02 §8). */
 const firstLoad = (i: number) =>
@@ -77,6 +78,7 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
   const router = useRouter();
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [paying, setPaying] = useState<ListInvoice | null>(null);
+  const [previewing, setPreviewing] = useState<ListInvoice | null>(null);
   const [shown, setShown] = useState<Record<string, InvoiceStatus>>({});
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState<DeletableInvoice[] | null>(null);
@@ -214,7 +216,7 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
                 <th className="px-3 py-2.5 text-right font-medium">TDS</th>
                 <th className="px-3 py-2.5 text-right font-medium">Received</th>
                 <th className="px-3 py-2.5 text-right font-medium">Balance</th>
-                <th className="w-20 px-2 py-2.5">
+                <th className="w-28 px-2 py-2.5">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
@@ -267,6 +269,15 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
                     </td>
                     <td className="px-2 py-2 text-right">
                       <div className="flex items-center justify-end gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewing(inv)}
+                          className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+                          aria-label="Preview invoice"
+                          title="Preview invoice"
+                        >
+                          <Eye aria-hidden />
+                        </button>
                         {inv.status !== "cancelled" && (
                           <Link href={`/invoices/${inv.id}/edit`} className={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label={`Edit ${inv.number}`} title="Edit">
                             <Pencil aria-hidden />
@@ -337,6 +348,8 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
           );
         })}
       </ul>
+
+      {previewing && <QuickPreviewDialog key={previewing.id} invoice={previewing} onClose={() => setPreviewing(null)} />}
 
       {deleting && (
         <DeleteInvoicesDialog

@@ -9,6 +9,7 @@ import type { BuyerSnapshot, InvoiceDocument, InvoiceLine, SellerSnapshot, ShipT
 import { paiseToInput, parseRupeesToPaise } from "@/lib/format";
 import { normalizeCode } from "@/lib/validation/india";
 import { applySellerOverride, sellerOverrideToForm } from "./seller-override";
+import { cleanTaxId } from "./tax-ids";
 
 const nul = (v: string | null | undefined) => {
   const t = (v ?? "").trim();
@@ -62,8 +63,8 @@ export function buyerFromForm(b: BuyerFormValues): BuyerSnapshot {
     state_code: nul(b.state_code),
     pincode: nul(b.pincode),
     country: nul(b.country) ?? "India",
-    gstin: nul(normalizeCode(b.gstin)),
-    pan: nul(normalizeCode(b.pan)),
+    gstin: cleanTaxId(normalizeCode(b.gstin)),
+    pan: cleanTaxId(normalizeCode(b.pan)),
   };
 }
 
@@ -80,8 +81,8 @@ export function buyerFormFromClient(c: Partial<ClientRow> | BuyerSnapshot | null
     state_code: c?.state_code ?? "",
     pincode: c?.pincode ?? "",
     country: c?.country ?? "India",
-    gstin: c?.gstin ?? "",
-    pan: c?.pan ?? "",
+    gstin: cleanTaxId(c?.gstin) ?? "",
+    pan: cleanTaxId(c?.pan) ?? "",
   };
 }
 
@@ -158,6 +159,7 @@ export function calcDocument(doc: InvoiceDocument): CalcResult {
 
 /** Saved row + items → document (for preview, PDF, print, duplicate). */
 export function rowToDocument(row: InvoiceRow, items: InvoiceItemRow[]): InvoiceDocument {
+  const buyer = (row.buyer ?? {}) as BuyerSnapshot;
   return {
     id: row.id,
     doc_type: row.doc_type,
@@ -174,7 +176,7 @@ export function rowToDocument(row: InvoiceRow, items: InvoiceItemRow[]): Invoice
     // Proforma Corporate overrides live inside the seller snapshot; apply them so every saved view
     // (preview, print, PDF download, email) prints exactly what the editor showed.
     seller: applySellerOverride((row.seller ?? {}) as SellerSnapshot, (row.seller as SellerSnapshot | null)?.seller_override, row.template_id || "default"),
-    buyer: (row.buyer ?? {}) as BuyerSnapshot,
+    buyer: { ...buyer, gstin: cleanTaxId(buyer.gstin), pan: cleanTaxId(buyer.pan) },
     ship_to: (row.ship_to ?? null) as ShipTo | null,
     lines: [...items]
       .sort((a, b) => a.position - b.position)

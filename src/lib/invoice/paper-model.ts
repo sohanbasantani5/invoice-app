@@ -11,6 +11,7 @@ import { extractPanFromGstin } from "@/lib/india/gstin";
 import { stateLabel, stateName } from "@/lib/india/states";
 import { formatDate, formatMoney } from "@/lib/format";
 import { formatClientAddressLines } from "@/lib/address/format-client-address";
+import { cleanTaxId } from "./tax-ids";
 
 export { formatClientAddressLines } from "@/lib/address/format-client-address";
 
@@ -124,6 +125,8 @@ export function buildPaperModel(doc: InvoiceDocument, calc: CalcResult): PaperMo
   const accent = ACCENTS[doc.seller.template_accent ?? "pine"] ?? ACCENTS.pine;
   const s = doc.seller;
   const b = doc.buyer;
+  const buyerGstin = cleanTaxId(b.gstin);
+  const buyerPan = cleanTaxId(b.pan);
   const taxInvoice = doc.doc_type === "tax_invoice";
 
   const meta = [
@@ -154,7 +157,7 @@ export function buildPaperModel(doc: InvoiceDocument, calc: CalcResult): PaperMo
         },
       ),
     ].filter(Boolean),
-    codes: [b.gstin ? `GSTIN ${b.gstin}` : "", b.pan ? `PAN ${b.pan}` : ""].filter(Boolean),
+    codes: [buyerGstin ? `GSTIN ${buyerGstin}` : "", buyerPan ? `PAN ${buyerPan}` : ""].filter(Boolean),
   };
   const st = doc.ship_to;
   const shipTo: PaperParty | null =
@@ -300,8 +303,8 @@ export function buildPaperModel(doc: InvoiceDocument, calc: CalcResult): PaperMo
         // The corporate template prints State and State Code in its detail column.
         { includeState: false },
       ),
-      gstin: b.gstin || null,
-      pan: b.pan || extractPanFromGstin(b.gstin) || null,
+      gstin: buyerGstin,
+      pan: buyerPan || extractPanFromGstin(buyerGstin) || null,
       stateName: stateName(b.state_code) ?? null,
       stateCode: b.state_code || null,
     },

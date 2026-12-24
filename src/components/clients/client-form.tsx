@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { saveClient, type ClientInput } from "@/lib/actions/library";
 import { buyerFormFromClient } from "@/lib/invoice/document";
 import { gstinWarning, panWarning, checkGstin } from "@/lib/validation/india";
+import { cleanTaxId } from "@/lib/invoice/tax-ids";
 import { EXPORT_STATE_CODE, STATES } from "@/lib/india/states";
 import type { ClientRow } from "@/types/database";
 
@@ -21,7 +22,9 @@ export function ClientForm({ client, onDone }: { client: ClientRow | null; onDon
 
   function onGstinBlur() {
     setTouched((t) => ({ ...t, gstin: true }));
-    const g = checkGstin(v.gstin ?? "");
+    const gstin = cleanTaxId(v.gstin);
+    if (!gstin) return;
+    const g = checkGstin(gstin);
     if (g.ok)
       setV((x) => ({
         ...x,
