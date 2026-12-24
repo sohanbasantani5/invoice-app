@@ -133,6 +133,8 @@ export type InvoiceRow = {
   show_upi_qr: boolean;
   show_signature: boolean;
   template_id: string;
+  show_client_email?: boolean;
+  send_reminders?: boolean;
   sent_at: string | null;
   paid_at: string | null;
   created_at: string;

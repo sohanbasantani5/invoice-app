@@ -67,6 +67,7 @@ export async function GET(request: Request) {
       where i.status in ('sent', 'partially_paid')
         and coalesce(i.is_proforma, false) = false
         and i.auto_remind = true
+        and i.send_reminders = true
         and i.due_date < (now() at time zone 'Asia/Kolkata')::date
         and i.currency = 'INR'
         and c.email is not null
@@ -111,6 +112,7 @@ export async function GET(request: Request) {
       where i.status in ('sent', 'partially_paid')
         and coalesce(i.is_proforma, false) = false
         and i.auto_remind = true
+        and i.send_reminders = true
         and i.due_date < (now() at time zone 'Asia/Kolkata')::date
         and i.currency = 'INR'
         and c.email is null

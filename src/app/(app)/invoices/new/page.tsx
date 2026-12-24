@@ -76,6 +76,8 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
     show_upi_qr: true,
     // New non-proforma invoices default to no signature (electronic-document notice); proforma keeps it.
     show_signature: profile?.default_template_id === "proforma-corporate",
+    show_client_email: false,
+    send_reminders: false,
     template_id: profile?.default_template_id ?? "default",
   };
 
@@ -92,6 +94,9 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
         auto_number: true,
         issue_date: today,
         due_date: due,
+        // A duplicate is a new invoice, so both opt-in toggles start OFF again.
+        show_client_email: false,
+        send_reminders: false,
       };
     }
   }

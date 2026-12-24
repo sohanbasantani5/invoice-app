@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 import { X } from "lucide-react";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Field, Input, Select, Switch } from "@/components/ui/field";
 import { Section } from "./section";
 import type { InvoiceFormValues } from "@/lib/validation/invoice";
 import type { ClientRow } from "@/types/database";
@@ -37,7 +37,10 @@ export function BillTo({
   onClientState: (code: string) => void;
 }) {
   const { register, setValue, control, getValues } = useFormContext<InvoiceFormValues>();
-  const [buyer, clientId, saveClient] = useWatch({ control, name: ["buyer", "client_id", "save_client"] });
+  const [buyer, clientId, saveClient, showClientEmail, sendReminders] = useWatch({
+    control,
+    name: ["buyer", "client_id", "save_client", "show_client_email", "send_reminders"],
+  });
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [initialHasClient] = useState(() => {
     const existing = getValues("id") || getValues("client_id");
@@ -170,6 +173,9 @@ export function BillTo({
               ))}
             </div>
           )}
+          {sendReminders && (
+            <span className="mt-2 inline-flex rounded-full bg-surface px-2 py-0.5 text-[11px] text-ink-3 ring-1 ring-border">Reminders on</span>
+          )}
         </div>
       ) : (
       <div className="flex flex-col gap-5">
@@ -288,6 +294,21 @@ export function BillTo({
           <Field label="Phone" htmlFor="buyer-phone" badge="optional">
             <Input id="buyer-phone" type="tel" placeholder="+91 98765 43210" {...r("buyer.phone")} />
           </Field>
+        </div>
+
+        <div className="flex flex-col gap-3 border-t border-border pt-4">
+          <Switch
+            label="Show email on invoice"
+            description="Prints the client's email under BILL TO."
+            checked={!!showClientEmail}
+            onChange={(e) => setValue("show_client_email", e.target.checked, { shouldDirty: true })}
+          />
+          <Switch
+            label="Send overdue reminders"
+            description="Turn on to send automatic overdue reminder emails for this invoice."
+            checked={!!sendReminders}
+            onChange={(e) => setValue("send_reminders", e.target.checked, { shouldDirty: true })}
+          />
         </div>
 
         <label className="flex items-center gap-2 text-sm text-ink-2">

@@ -203,6 +203,8 @@ export async function saveInvoice(
         template_id: invoice.template_id,
         is_proforma: Boolean(doc.is_proforma),
         reference_date: doc.reference_date ?? null,
+        show_client_email: doc.show_client_email ?? false,
+        send_reminders: doc.send_reminders ?? false,
         ...(activeProfile ? { profile_id: activeProfile.id } : {}),
       })
       .eq("id", id);

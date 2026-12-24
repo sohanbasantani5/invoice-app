@@ -140,6 +140,8 @@ export function formToDocument(
     show_bank: v.show_bank ?? true,
     show_upi_qr: v.show_upi_qr ?? true,
     show_signature: v.show_signature ?? true,
+    show_client_email: v.show_client_email ?? false,
+    send_reminders: v.send_reminders ?? false,
     template_id: v.template_id || "default",
   };
 }
@@ -201,6 +203,8 @@ export function rowToDocument(row: InvoiceRow, items: InvoiceItemRow[]): Invoice
     show_bank: row.show_bank,
     show_upi_qr: row.show_upi_qr,
     show_signature: row.show_signature,
+    show_client_email: row.show_client_email ?? false,
+    send_reminders: row.send_reminders ?? false,
     template_id: row.template_id || "default",
   };
 }
@@ -264,6 +268,8 @@ export function documentToForm(doc: InvoiceDocument, clientId: string | null): I
     show_bank: doc.show_bank,
     show_upi_qr: doc.show_upi_qr,
     show_signature: doc.show_signature,
+    show_client_email: doc.show_client_email ?? false,
+    send_reminders: doc.send_reminders ?? false,
     template_id: doc.template_id || "default",
   };
 }

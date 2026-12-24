@@ -89,6 +89,8 @@ export const invoiceFormSchema = z.object({
   show_bank: z.boolean().default(true),
   show_upi_qr: z.boolean().default(true),
   show_signature: z.boolean().default(true),
+  show_client_email: z.boolean().default(false),
+  send_reminders: z.boolean().default(false),
   template_id: z.string().default("default"),
 });
 

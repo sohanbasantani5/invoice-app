@@ -156,6 +156,8 @@ export function buildPaperModel(doc: InvoiceDocument, calc: CalcResult): PaperMo
           includeCountry: !b.state_code,
         },
       ),
+      // Opt-in per invoice; the corporate Proforma template has its own BILL TO and is not affected.
+      doc.show_client_email && b.email?.trim() ? b.email.trim() : "",
     ].filter(Boolean),
     codes: [buyerGstin ? `GSTIN ${buyerGstin}` : "", buyerPan ? `PAN ${buyerPan}` : ""].filter(Boolean),
   };

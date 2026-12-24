@@ -112,4 +112,8 @@ export type InvoiceDocument = {
   show_upi_qr: boolean;
   show_signature: boolean;
   template_id: string;
+  /** Print the client's email under BILL TO. Missing = off. */
+  show_client_email?: boolean;
+  /** Send automatic overdue reminders for this invoice. Missing = off. */
+  send_reminders?: boolean;
 };
