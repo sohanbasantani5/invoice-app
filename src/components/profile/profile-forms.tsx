@@ -98,6 +98,8 @@ export function BusinessForm({ profile, ...actions }: { profile: Partial<Profile
     legal_name: profile?.legal_name ?? "",
     email: profile?.email ?? "",
     phone: profile?.phone ?? "",
+    show_seller_email: profile?.show_seller_email ?? false,
+    show_seller_phone: profile?.show_seller_phone ?? false,
   }, actions);
   const r = form.register;
   return (
@@ -115,6 +117,18 @@ export function BusinessForm({ profile, ...actions }: { profile: Partial<Profile
         <Field label="Phone" htmlFor="phone" badge="optional" error={err(form, "phone")}>
           <Input id="phone" type="tel" placeholder="+91 98765 43210" autoComplete="tel" {...r("phone")} />
         </Field>
+        <div className="flex flex-col gap-3 sm:col-span-2">
+          <Switch
+            label="Show email on invoices"
+            description="Prints your business email in the FROM header on standard invoices."
+            {...r("show_seller_email")}
+          />
+          <Switch
+            label="Show phone number on invoices"
+            description="Prints your phone number in the FROM header on standard invoices."
+            {...r("show_seller_phone")}
+          />
+        </div>
       </div>
       <Actions pending={pending} actions={actions} dirty={form.formState.isDirty} />
     </form>

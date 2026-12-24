@@ -47,6 +47,10 @@ export type ProfileRow = {
   round_off_default: boolean;
   template_accent: TemplateAccent;
   show_logo: boolean;
+  /** Print the business email in the FROM header on standard invoices. Missing = off. */
+  show_seller_email?: boolean;
+  /** Print the business phone in the FROM header on standard invoices. Missing = off. */
+  show_seller_phone?: boolean;
   email_subject_template: string | null;
   email_body_template: string | null;
   email_body_fallback_template: string | null;

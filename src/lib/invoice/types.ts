@@ -30,6 +30,8 @@ export type SellerSnapshot = {
   template_accent?: TemplateAccent;
   default_template_id?: string;
   show_logo?: boolean;
+  show_seller_email?: boolean;
+  show_seller_phone?: boolean;
   /** Per-invoice Proforma Corporate overrides, stored inside the seller snapshot (no extra column). */
   seller_override?: SellerOverride | null;
 };

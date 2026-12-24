@@ -142,7 +142,7 @@ const WRITABLE = new Set([
   "profile_label", "business_name", "legal_name", "gst_status", "gstin", "pan", "address_line1", "address_line2",
   "city", "state", "state_code", "pincode", "phone", "email", "bank_name", "account_name", "account_number", "ifsc",
   "bank_branch", "upi_id", "logo_url", "signature_url", "signatory_designation", "default_template_id",
-  "invoice_prefix", "default_due_days", "default_notes", "default_terms", "round_off_default", "template_accent", "show_logo",
+  "invoice_prefix", "default_due_days", "default_notes", "default_terms", "round_off_default", "template_accent", "show_logo", "show_seller_email", "show_seller_phone",
 ]);
 
 /**

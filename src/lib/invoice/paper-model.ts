@@ -341,7 +341,8 @@ export function buildPaperModel(doc: InvoiceDocument, calc: CalcResult): PaperMo
       legalName: s.legal_name && s.legal_name !== s.business_name ? s.legal_name : null,
       lines: [join([s.address_line1, s.address_line2]), join([s.city, s.pincode], " "), s.state_code ? stateLabel(s.state_code) : ""].filter(Boolean),
       codes: join([s.gstin ? `GSTIN ${s.gstin}` : "", s.pan ? `PAN ${s.pan}` : ""], "  ·  ") || null,
-      contact: join([s.email, s.phone], "  ·  ") || null,
+      // Standard templates: email and phone print only when the business opted in.
+      contact: join([s.show_seller_email === true ? s.email : null, s.show_seller_phone === true ? s.phone : null], "  ·  ") || null,
     },
     meta,
     billTo,

@@ -66,6 +66,8 @@ describe("profile schemas", () => {
       business_name: "Sample Business",
       email: null,
       legal_name: null,
+      show_seller_email: false,
+      show_seller_phone: false,
     });
     expect(
       addressTaxSchema.parse({ gst_status: "regular", gstin: "27abcde 1234f1z0", pan: "", state_code: "27" }),

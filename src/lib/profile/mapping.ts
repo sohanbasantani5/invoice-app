@@ -41,6 +41,10 @@ export type BusinessProfileRow = {
   round_off_default: boolean;
   template_accent: TemplateAccent;
   show_logo: boolean;
+  /** Print the business email in the FROM header on standard invoices. Missing = off. */
+  show_seller_email?: boolean;
+  /** Print the business phone in the FROM header on standard invoices. Missing = off. */
+  show_seller_phone?: boolean;
   is_default: boolean | null;
   created_at: string;
   updated_at: string;
@@ -96,6 +100,8 @@ const FIELD_MAP = {
   round_off_default: "round_off_default",
   template_accent: "template_accent",
   show_logo: "show_logo",
+  show_seller_email: "show_seller_email",
+  show_seller_phone: "show_seller_phone",
 } as const satisfies Partial<Record<keyof ProfileRow, keyof BusinessProfileRow>>;
 
 type ProfileField = keyof typeof FIELD_MAP;

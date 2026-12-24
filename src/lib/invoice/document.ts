@@ -47,6 +47,9 @@ export function sellerFromProfile(p: Partial<ProfileRow> | null): SellerSnapshot
     signature_path: p?.signature_path ?? null,
     template_accent: p?.template_accent ?? "pine",
     show_logo: p?.show_logo ?? true,
+    // Hidden unless the user opts in; missing values count as off.
+    show_seller_email: p?.show_seller_email === true,
+    show_seller_phone: p?.show_seller_phone === true,
   };
 }
 

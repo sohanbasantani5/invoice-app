@@ -36,6 +36,8 @@ export const businessSchema = z.object({
     .nullable()
     .optional(),
   phone: optText(30),
+  show_seller_email: z.boolean().default(false),
+  show_seller_phone: z.boolean().default(false),
 });
 
 export const addressTaxSchema = z.object({
