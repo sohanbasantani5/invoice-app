@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getProfile, getUser } from "@/lib/auth/server";
-import { calcDocument, rowToDocument, sellerFromProfile } from "@/lib/invoice/document";
+import { calcDocument, savedViewDocument } from "@/lib/invoice/document";
 import { buildPaperModel } from "@/lib/invoice/paper-model";
 import { brandingUrls } from "@/lib/invoice/load";
 import { PrintView } from "./print-view";
@@ -19,8 +19,7 @@ export default async function PrintPage({ params }: PageProps<"/invoices/[id]/pr
     supabase.from("invoice_items").select("*").eq("invoice_id", id),
   ]);
   if (!row) notFound();
-  const doc = rowToDocument(row, lines ?? []);
-  doc.seller = row.status === "draft" ? sellerFromProfile(profile) : { ...sellerFromProfile(null), ...doc.seller };
+  const doc = savedViewDocument(row, lines ?? [], profile);
   const model = buildPaperModel(doc, calcDocument(doc));
   const assets = await brandingUrls(supabase, doc.seller);
   return <PrintView model={model} assets={assets} />;
