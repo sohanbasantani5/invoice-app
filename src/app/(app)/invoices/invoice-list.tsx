@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { StatusPill } from "@/components/invoice/status-pill";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import dynamic from "next/dynamic";
 import type { DeletableInvoice } from "@/components/invoice/delete-invoices";
 import { changeStatus } from "@/lib/actions/invoice";
@@ -82,6 +83,9 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
   const [shown, setShown] = useState<Record<string, InvoiceStatus>>({});
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState<DeletableInvoice[] | null>(null);
+  const [cancelling, setCancelling] = useState<ListInvoice | null>(null);
+  const [lastCancelled, setLastCancelled] = useState("");
+  const [cancelPending, startCancel] = useTransition();
   const [, start] = useTransition();
 
   /** Status change that shows instantly and rolls back if the server refuses. */
@@ -99,6 +103,23 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
         return;
       }
       toast.success(done);
+      router.refresh();
+    });
+  }
+
+  /** Confirmed "Cancel invoice": the dialog stays open, showing a loading state, until the server answers. */
+  function confirmCancel() {
+    const inv = cancelling;
+    if (!inv) return;
+    startCancel(async () => {
+      const r = await changeStatus({ id: inv.id, to: "cancelled" });
+      if (!r.ok) {
+        toast.error(r.error);
+        return; // keep the dialog open so the user can retry or dismiss it
+      }
+      setShown((m) => ({ ...m, [inv.id]: "cancelled" }));
+      setCancelling(null);
+      toast.success(`${inv.number} cancelled`);
       router.refresh();
     });
   }
@@ -154,13 +175,7 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
       {inv.status !== "draft" && inv.status !== "cancelled" && (
         <>
           <MenuSeparator />
-          <MenuItem
-            danger
-            onClick={() => {
-              if (window.confirm(`Cancel ${inv.number}? It keeps its number and gets a CANCELLED mark.`))
-                setStatus(inv, "cancelled", `${inv.number} cancelled`);
-            }}
-          >
+          <MenuItem danger onClick={() => { setLastCancelled(inv.number); setCancelling(inv); }}>
             <Ban aria-hidden /> Cancel invoice
           </MenuItem>
         </>
@@ -370,6 +385,18 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
       )}
 
       {paying && <PayDialog invoice={paying} onClose={() => setPaying(null)} />}
+
+      <ConfirmDialog
+        open={!!cancelling}
+        onOpenChange={(o) => !o && setCancelling(null)}
+        title="Cancel invoice?"
+        description={`Cancel ${lastCancelled}? It keeps its number and gets a CANCELLED mark.`}
+        confirmLabel="Cancel invoice"
+        pendingLabel="Cancelling…"
+        cancelLabel="Keep invoice"
+        pending={cancelPending}
+        onConfirm={confirmCancel}
+      />
     </>
   );
 }

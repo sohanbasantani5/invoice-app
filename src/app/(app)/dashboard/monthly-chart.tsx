@@ -48,17 +48,26 @@ export function MonthlyChart({ months, emptyCaption }: { months: { label: string
           <span key={m.label}>{m.label}</span>
         ))}
       </div>
-      <table className="sr-only">
-        <caption>Amount billed per month</caption>
-        <tbody>
-          {months.map((m) => (
-            <tr key={m.label}>
-              <th scope="row">{m.label}</th>
-              <td>{formatMoney(m.paise)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/*
+        Screen-reader copy of the chart. `sr-only` hides it visually (clip-path) but the table keeps its
+        natural height (~300px), and as an absolutely positioned box with no positioned ancestor it
+        stretched the whole page below the layout, so the sticky sidebar ended short of the bottom of
+        the window. A zero-size, clipped, positioned box keeps it in the accessibility tree without
+        adding scroll height. (Not on the chart wrapper: that would clip the hover tooltips.)
+      */}
+      <div className="relative size-0 overflow-hidden">
+        <table className="sr-only">
+          <caption>Amount billed per month</caption>
+          <tbody>
+            {months.map((m) => (
+              <tr key={m.label}>
+                <th scope="row">{m.label}</th>
+                <td>{formatMoney(m.paise)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

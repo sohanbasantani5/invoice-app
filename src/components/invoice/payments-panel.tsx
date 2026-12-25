@@ -6,6 +6,7 @@ import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Section } from "./editor/section";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Input, Select } from "@/components/ui/field";
 import { addPayment, deletePayment } from "@/lib/actions/invoice";
 import { formatDate, formatMoney, paiseToInput, parseRupeesToPaise, todayISO } from "@/lib/format";
@@ -184,13 +185,17 @@ export function PaymentsPanel({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [removing, setRemoving] = useState<string | null>(null);
   const balance = payablePaise - paidPaise;
 
-  function remove(id: string) {
-    if (!window.confirm("Remove this payment?")) return;
+  /** Confirmed "Remove this payment?": the dialog shows a loading state until the server answers. */
+  function confirmRemove() {
+    const id = removing;
+    if (!id) return;
     start(async () => {
       const r = await deletePayment(id);
-      if (!r.ok) return void toast.error(r.error);
+      if (!r.ok) return void toast.error(r.error); // stays open so the user can retry or dismiss
+      setRemoving(null);
       toast.success("Payment removed");
       router.refresh();
     });
@@ -228,7 +233,7 @@ export function PaymentsPanel({
               </span>
               <button
                 type="button"
-                onClick={() => remove(p.id)}
+                onClick={() => setRemoving(p.id)}
                 disabled={pending}
                 className="grid size-8 place-items-center rounded-lg text-ink-3 hover:bg-surface-2 hover:text-danger"
                 aria-label="Remove payment"
@@ -240,6 +245,17 @@ export function PaymentsPanel({
         </ul>
       )}
       {status !== "cancelled" && balance > 0 && <PaymentForm invoiceId={invoiceId} balancePaise={balance} taxablePaise={taxablePaise} />}
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(o) => !o && setRemoving(null)}
+        title="Remove this payment?"
+        description="The recorded payment is deleted and the invoice balance is recalculated."
+        confirmLabel="Remove payment"
+        pendingLabel="Removing…"
+        cancelLabel="Keep payment"
+        pending={pending}
+        onConfirm={confirmRemove}
+      />
     </Section>
   );
 }

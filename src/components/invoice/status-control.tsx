@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { Menu, MenuItem } from "@/components/ui/menu";
@@ -57,6 +58,16 @@ export function StatusControl({
   const router = useRouter();
   const [, start] = useTransition();
   const [dialog, setDialog] = useState<null | "paid" | "partially_paid">(null);
+  /** An action waiting for the user's OK (replaces the browser's confirm popup). */
+  const [confirming, setConfirming] = useState<null | { to: InvoiceStatus; title: string; description: string; confirmLabel: string; cancelLabel: string; destructive: boolean }>(null);
+  // The text lives in `confirming` and survives closing (only `confirmOpen` flips), so it doesn't blank
+  // out during the dialog's fade-out.
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const askConfirm = (c: NonNullable<typeof confirming>) => {
+    setConfirming(c);
+    setConfirmOpen(true);
+  };
+  const shownConfirm = confirming;
   const balance = payablePaise - state.amountPaidPaise;
   const [amount, setAmount] = useState("");
   const [paidOn, setPaidOn] = useState(todayISO());
@@ -80,23 +91,60 @@ export function StatusControl({
     });
   }
 
+  /** Opens the part-payment / paid dialog (after any needed confirmation). */
+  function openPaymentDialog(to: "paid" | "partially_paid") {
+    setAmount(to === "paid" ? paiseToInput(Math.max(0, balance)) : "");
+    setPaidOn(todayISO());
+    setMethod(lastMethod);
+    setReference("");
+    setDialog(to);
+  }
+
   function choose(to: InvoiceStatus) {
     if (to === state.status) return;
     const hasPayments = state.amountPaidPaise > 0;
     if (to === "paid" || to === "partially_paid") {
       const fromPaid = state.status === "paid";
-      if (to === "partially_paid" && fromPaid && !window.confirm("This removes the recorded payment and starts again with the amount you enter. Continue?")) return;
-      setAmount(to === "paid" ? paiseToInput(Math.max(0, balance)) : "");
-      setPaidOn(todayISO());
-      setMethod(lastMethod);
-      setReference("");
-      return setDialog(to);
+      if (to === "partially_paid" && fromPaid)
+        return askConfirm({
+          to,
+          title: "Start the payment again?",
+          description: "This removes the recorded payment and starts again with the amount you enter.",
+          confirmLabel: "Continue",
+          cancelLabel: "Keep payment",
+          destructive: true,
+        });
+      return openPaymentDialog(to);
     }
     if ((to === "draft" || to === "sent") && hasPayments) {
-      if (!window.confirm(`Changing away from ${state.status === "paid" ? "Paid" : "Partially paid"} removes the recorded payment${state.status === "paid" ? "" : "s"}. Continue?`)) return;
+      const was = state.status === "paid" ? "Paid" : "Partially paid";
+      return askConfirm({
+        to,
+        title: `Change away from ${was}?`,
+        description: `Changing away from ${was} removes the recorded payment${state.status === "paid" ? "" : "s"}.`,
+        confirmLabel: "Continue",
+        cancelLabel: "Keep status",
+        destructive: true,
+      });
     }
-    if (to === "cancelled" && !window.confirm("Cancel this invoice? It keeps its number and gets a CANCELLED mark.")) return;
+    if (to === "cancelled")
+      return askConfirm({
+        to,
+        title: "Cancel invoice?",
+        description: `Cancel ${number}? It keeps its number and gets a CANCELLED mark.`,
+        confirmLabel: "Cancel invoice",
+        cancelLabel: "Keep invoice",
+        destructive: true,
+      });
     run(to);
+  }
+
+  function confirmChange() {
+    const c = confirming;
+    if (!c) return;
+    setConfirmOpen(false);
+    if (c.to === "partially_paid") return openPaymentDialog("partially_paid");
+    run(c.to);
   }
 
   function submitPayment() {
@@ -166,6 +214,17 @@ export function StatusControl({
           Balance due <span className="tnum font-medium text-ink">{formatMoney(balance, currency)}</span>
         </p>
       )}
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={shownConfirm?.title ?? ""}
+        description={shownConfirm?.description ?? ""}
+        confirmLabel={shownConfirm?.confirmLabel ?? "Continue"}
+        cancelLabel={shownConfirm?.cancelLabel ?? "Keep"}
+        destructive={shownConfirm?.destructive ?? true}
+        onConfirm={confirmChange}
+      />
 
       <Dialog
         open={!!dialog}

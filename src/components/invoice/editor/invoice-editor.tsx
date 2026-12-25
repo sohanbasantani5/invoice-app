@@ -241,6 +241,73 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
     }
   }, [getValues, save, seller, status, amountPaidPaise, fileAssets]);
 
+  /**
+   * Saves pending edits first (the same rule as Download), so Duplicate and Print view act on what is on
+   * screen, not on an older saved copy. Returns false when the save failed or there is nothing saved yet.
+   */
+  const flushPending = useCallback(async (): Promise<boolean> => {
+    if (inflight.current) await inflight.current.catch(() => false);
+    const pending = getValues();
+    const meaningful = !!pending.buyer?.name?.trim() || pending.lines.some((l) => l.name?.trim());
+    if (!meaningful || stable(pending) === lastSaved.current) return true;
+    // Same mode choice as Download: a draft is autosaved (no client / item-library side effects), anything
+    // issued needs an explicit save. An autosave is skipped if one is already running, so if that happens
+    // wait for it and look again before calling it a failure.
+    const mode = status === "draft" ? "autosave" : "save";
+    if (await save(mode)) return true;
+    if (inflight.current) await inflight.current.catch(() => false);
+    return stable(getValues()) === lastSaved.current;
+  }, [getValues, save, status]);
+
+  const [menuBusy, setMenuBusy] = useState<null | "duplicate" | "print">(null);
+
+  /** Duplicate: flush edits, then open the new draft copy in the editor (same UX as before). */
+  const duplicateInvoice = useCallback(async () => {
+    if (!id || menuBusy) return;
+    setMenuBusy("duplicate");
+    const t = toast.loading("Duplicating…");
+    try {
+      if (!(await flushPending())) {
+        toast.error("Couldn't save your latest changes, so the invoice wasn't duplicated.", { id: t });
+        return;
+      }
+      toast.dismiss(t);
+      router.push(`/invoices/new?from=${id}`);
+    } catch (e) {
+      toast.error("Couldn't duplicate the invoice. Please try again.", { id: t });
+      console.error(e);
+    } finally {
+      setMenuBusy(null);
+    }
+  }, [id, menuBusy, flushPending, router]);
+
+  /**
+   * Print view: the tab is opened synchronously inside the click (so a popup blocker can't stop it),
+   * then pointed at the print page once pending edits are saved, so it shows what is on screen.
+   * If the browser still refuses the window, fall back to navigating this tab.
+   */
+  const printInvoice = useCallback(async () => {
+    if (!id || menuBusy) return;
+    setMenuBusy("print");
+    const url = `/invoices/${id}/print`;
+    const win = window.open("", "_blank");
+    const t = toast.loading("Opening print view…");
+    try {
+      const saved = await flushPending();
+      toast.dismiss(t);
+      if (!saved) toast.error("Couldn't save your latest changes. The print view shows the last saved copy.");
+      if (win && !win.closed) win.location.href = url;
+      else router.push(url);
+    } catch (e) {
+      toast.dismiss(t);
+      if (win && !win.closed) win.close();
+      toast.error("Couldn't open the print view. Please try again.");
+      console.error(e);
+    } finally {
+      setMenuBusy(null);
+    }
+  }, [id, menuBusy, flushPending, router]);
+
   // Opened from the list's "Download PDF" (?download=1).
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -328,13 +395,13 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
         trigger={<MoreHorizontal aria-hidden />}
       >
         {id && (
-          <MenuItem onClick={() => router.push(`/invoices/new?from=${id}`)}>
-            <Copy aria-hidden /> Duplicate
+          <MenuItem disabled={menuBusy !== null} onClick={() => void duplicateInvoice()}>
+            <Copy aria-hidden /> {menuBusy === "duplicate" ? "Duplicating…" : "Duplicate"}
           </MenuItem>
         )}
         {id && (
-          <MenuItem onClick={() => window.open(`/invoices/${id}/print`, "_blank")}>
-            <Printer aria-hidden /> Print view
+          <MenuItem disabled={menuBusy !== null} onClick={() => void printInvoice()}>
+            <Printer aria-hidden /> {menuBusy === "print" ? "Opening…" : "Print view"}
           </MenuItem>
         )}
         {id && (
