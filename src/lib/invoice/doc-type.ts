@@ -41,6 +41,22 @@ export function allowedDocTypes(status: GstStatus | null | undefined): DocType[]
   return ["invoice", "credit_note"];
 }
 
+/**
+ * A draft (or a copy of an older invoice) keeps the document type it was created with, which may no
+ * longer be valid for the seller's current GST status: a draft made while "Not registered" stays an
+ * INVOICE after the business becomes Regular, so GST stayed switched off. Returns a type the seller
+ * may use, keeping the current one when it is still allowed. Proforma invoices are left exactly as
+ * they are: they store `tax_invoice` whatever the GST status.
+ */
+export function reconcileDocType(
+  docType: DocType,
+  status: GstStatus | null | undefined,
+  opts: { proforma?: boolean } = {},
+): DocType {
+  if (opts.proforma) return docType;
+  return allowedDocTypes(status).includes(docType) ? docType : defaultDocType(status);
+}
+
 export function footerLine(docType: DocType, status: GstStatus | null | undefined): string {
   if (status === "composition") return "Composition taxable person, not eligible to collect tax on supplies.";
   if (status !== "regular" && docType !== "tax_invoice") return "";

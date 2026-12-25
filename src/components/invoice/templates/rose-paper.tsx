@@ -86,6 +86,12 @@ export function RosePaper({ model: m, assets = {}, highlight = false }: { model:
               <span key={l}>{l}{i < m.seller.lines.length - 1 ? " • " : ""}</span>
             ))}
           </div>
+          {m.seller.codes && (
+            <div className={mono} style={{ color: "#7a6a6b", fontSize: `${t.small}pt`, marginTop: "0.5mm" }}>
+              {m.seller.codes}
+            </div>
+          )}
+          {m.seller.contact && <div style={{ color: "#7a6a6b", fontSize: `${t.small}pt` }}>{m.seller.contact}</div>}
           <div className="mt-4 flex flex-col items-center">
             <div style={{ fontFamily: fontStack.serif, color: "#c76574", fontSize: "10pt", letterSpacing: "0.2em", fontWeight: 600, textTransform: "uppercase" }}>{m.title}</div>
             <div style={{ fontFamily: fontStack.serif, fontSize: `${t.number}pt`, fontWeight: 600, marginTop: "1mm", color: "#4a3c3d" }}>

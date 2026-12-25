@@ -3,7 +3,8 @@ import { getProfile, getSession } from "@/lib/auth/server";
 import { InvoiceEditor } from "@/components/invoice/editor/invoice-editor";
 import { brandingUrls, connectedGmail, editorLists, emailConfig, proposedNumber } from "@/lib/invoice/load";
 import { documentToForm, emptyLine, rowToDocument, sellerFromProfile } from "@/lib/invoice/document";
-import { chargesTax, defaultDocType } from "@/lib/invoice/doc-type";
+import { chargesTax, defaultDocType, reconcileDocType } from "@/lib/invoice/doc-type";
+import { isProformaInvoice } from "@/lib/invoice/proforma-notes";
 import { DEFAULT_SERVICE_GST_RATE } from "@/lib/india/gst-rates";
 import { addDaysISO, todayISO } from "@/lib/format";
 import type { InvoiceFormValues } from "@/lib/validation/invoice";
@@ -89,7 +90,13 @@ export default async function NewInvoicePage({ searchParams }: PageProps<"/invoi
       initial = {
         ...copy,
         id: undefined,
-        doc_type: row.doc_type === "credit_note" ? docType : copy.doc_type,
+        doc_type:
+          row.doc_type === "credit_note"
+            ? docType
+            : // The copy is a new invoice for the current profile, so its type must be valid for it.
+              reconcileDocType(copy.doc_type, seller.gst_status, {
+                proforma: isProformaInvoice({ is_proforma: copy.is_proforma, template_id: copy.template_id }),
+              }),
         invoice_number: number,
         auto_number: true,
         issue_date: today,

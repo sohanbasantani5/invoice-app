@@ -127,6 +127,8 @@ export function buildPaperModel(doc: InvoiceDocument, calc: CalcResult): PaperMo
   const b = doc.buyer;
   const buyerGstin = cleanTaxId(b.gstin);
   const buyerPan = cleanTaxId(b.pan);
+  const sellerGstin = (s.gstin ?? "").trim();
+  const sellerPan = (s.pan ?? "").trim();
   const taxInvoice = doc.doc_type === "tax_invoice";
 
   const meta = [
@@ -340,7 +342,9 @@ export function buildPaperModel(doc: InvoiceDocument, calc: CalcResult): PaperMo
       name: sellerName,
       legalName: s.legal_name && s.legal_name !== s.business_name ? s.legal_name : null,
       lines: [join([s.address_line1, s.address_line2]), join([s.city, s.pincode], " "), s.state_code ? stateLabel(s.state_code) : ""].filter(Boolean),
-      codes: join([s.gstin ? `GSTIN ${s.gstin}` : "", s.pan ? `PAN ${s.pan}` : ""], "  ·  ") || null,
+      // Seller GSTIN/PAN are the business's own identifiers: only trimmed, never run through the
+      // demo-placeholder guard that cleans client data (that guard must not strip a real GSTIN).
+      codes: join([sellerGstin ? `GSTIN ${sellerGstin}` : "", sellerPan ? `PAN ${sellerPan}` : ""], "  ·  ") || null,
       // Standard templates: email and phone print only when the business opted in.
       contact: join([s.show_seller_email === true ? s.email : null, s.show_seller_phone === true ? s.phone : null], "  ·  ") || null,
     },

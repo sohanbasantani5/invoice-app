@@ -81,6 +81,8 @@ export function RosePdf({ model: m, assets = {} }: { model: PaperModel; assets?:
               </Text>
             ))}
           </View>
+          {m.seller.codes && <Text style={[s.mono, s.textMuted, { marginTop: mm(0.5) }]}>{m.seller.codes}</Text>}
+          {m.seller.contact && <Text style={[s.textMuted, { fontFamily: "Inter", fontSize: t.small }]}>{m.seller.contact}</Text>}
           
           <View style={{ alignItems: "center", marginTop: mm(4) }}>
             <Text style={{ color: "#c76574", fontSize: 10, letterSpacing: 2, fontWeight: "bold", fontFamily: "Playfair Display", textTransform: "uppercase" }}>{m.title}</Text>
@@ -210,7 +212,8 @@ export function RosePdf({ model: m, assets = {} }: { model: PaperModel; assets?:
         {/* 7. Signatory & Footer */}
         <View style={[s.row, { justifyContent: "space-between", alignItems: "flex-end", marginTop: mm(10) }]} wrap={false}>
           <View style={{ fontSize: 8, color: "#7a6a6b", fontFamily: "Inter" }}>
-            {m.signature.enabled ? null : <Text style={{ fontStyle: "italic" }}>{m.signature.notice}</Text>}
+            {/* No fontStyle here: only upright Inter is registered, and react-pdf throws on a missing face. */}
+            {m.signature.enabled ? null : <Text>{m.signature.notice}</Text>}
           </View>
           {m.signature.enabled && (
             <View style={{ width: mm(60) }}>
