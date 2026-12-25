@@ -7,12 +7,7 @@ import { toast } from "sonner";
 import { saveProfileSection, uploadBrandingImage } from "@/lib/actions/profile";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/field";
-import {
-  removeLightBackground,
-  SIGNATURE_HINT,
-  SIGNATURE_MAX_BYTES,
-  SIGNATURE_TYPES,
-} from "@/lib/invoice/signature-image";
+import { removeLightBackground, SIGNATURE_HINT, SIGNATURE_TYPES } from "@/lib/invoice/signature-image";
 import type { InvoiceFormValues } from "@/lib/validation/invoice";
 
 export type SignatureChange = { path: string | null; url: string | null };

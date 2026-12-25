@@ -5,7 +5,7 @@ import { useActionState } from "react";
 import { Download } from "lucide-react";
 import { signOut, updatePassword, type AuthState } from "@/app/(auth)/actions";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, Field, Input } from "@/components/ui/field";
+import { Card, Field } from "@/components/ui/field";
 
 export function AccountPanel({ email }: { email: string }) {
   const [state, action, pending] = useActionState<AuthState, FormData>(updatePassword, null);

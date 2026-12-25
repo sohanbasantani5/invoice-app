@@ -3,8 +3,7 @@ import { getProfile, getUser } from "@/lib/auth/server";
 import { InvoiceView } from "@/components/invoice/invoice-view";
 import { PaymentsPanel } from "@/components/invoice/payments-panel";
 import { brandingUrls, connectedGmail, emailConfig, lastPaymentMethod } from "@/lib/invoice/load";
-import { rowToDocument, sellerFromProfile } from "@/lib/invoice/document";
-import type { SellerSnapshot } from "@/lib/invoice/types";
+import { savedViewDocument } from "@/lib/invoice/document";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -33,10 +32,8 @@ export default async function InvoicePage({ params }: PageProps<"/invoices/[id]"
   if (!row) notFound();
 
   // Drafts follow the current profile; anything sent keeps its saved snapshot (rule 4).
-  const seller: SellerSnapshot =
-    row.status === "draft" ? sellerFromProfile(profile) : { ...sellerFromProfile(null), ...(row.seller as SellerSnapshot) };
-  const doc = { ...rowToDocument(row, lines ?? []), seller };
-  const assets = await brandingUrls(supabase, seller);
+  const doc = savedViewDocument(row, lines ?? [], profile);
+  const assets = await brandingUrls(supabase, doc.seller);
 
   return (
     <InvoiceView

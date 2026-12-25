@@ -164,7 +164,8 @@ export function RosePdf({ model: m, assets = {} }: { model: PaperModel; assets?:
                 )}
                 {assets.qrDataUrl && (
                   <View style={{ alignItems: "center", marginLeft: mm(4) }}>
-                    <Image src={assets.qrDataUrl} style={{ width: mm(22), height: mm(22) }} />
+                              {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt */}
+          <Image src={assets.qrDataUrl} style={{ width: mm(22), height: mm(22) }} />
                   </View>
                 )}
               </View>

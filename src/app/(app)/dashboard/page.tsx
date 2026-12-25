@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Clock, FileText, Plus, UserPlus } from "lucide-react";
 import { getProfile, getUser } from "@/lib/auth/server";
 import { PageHeader } from "@/components/shell/page-header";
-import { buttonVariants } from "@/components/ui/button";
 import { DashboardSkeleton } from "@/components/shell/skeletons";
 import { StatusPill } from "@/components/invoice/status-pill";
 import { MonthlyChart } from "./monthly-chart";

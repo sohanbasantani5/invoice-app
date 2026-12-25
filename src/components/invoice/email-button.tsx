@@ -13,7 +13,6 @@ import type { InvoiceDocument } from "@/lib/invoice/types";
 import type { PaperAssets } from "./preview/invoice-paper";
 import { qrDataUrl } from "./preview/use-assets";
 
-const THIRTY_DAYS = 30 * 24 * 60 * 60;
 const openSettings = () => window.open("/settings?tab=email", "_blank");
 
 /**

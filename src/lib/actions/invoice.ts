@@ -214,7 +214,7 @@ export async function saveInvoice(
   // The RPC persists `status` atomically (new rows and ON CONFLICT updates). This secondary
   // update only backfills sent_at for pre-existing rows where the upsert couldn't set it,
   // and we surface any failure instead of silently leaving the invoice behind as a draft.
-  let status = desiredStatus;
+  const status = desiredStatus;
   if (sendNow) {
     const { error } = await supabase
       .from("invoices")

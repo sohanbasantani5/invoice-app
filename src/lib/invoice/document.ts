@@ -212,6 +212,22 @@ export function rowToDocument(row: InvoiceRow, items: InvoiceItemRow[]): Invoice
   };
 }
 
+/**
+ * The document a saved invoice view, Eye preview or PDF prints. Drafts follow the current business
+ * profile; issued invoices keep their snapshot (rule 4). The per-invoice Proforma seller override is
+ * always re-applied last, so it survives both paths (a draft's profile seller has no override).
+ */
+export function savedViewDocument(row: InvoiceRow, items: InvoiceItemRow[], profile: ProfileRow | null): InvoiceDocument {
+  const raw = (row.seller ?? {}) as SellerSnapshot;
+  const base: SellerSnapshot =
+    row.status === "draft" ? sellerFromProfile(profile) : { ...sellerFromProfile(null), ...raw };
+  const withOverride: SellerSnapshot = { ...base, seller_override: raw.seller_override };
+  return {
+    ...rowToDocument(row, items),
+    seller: applySellerOverride(withOverride, raw.seller_override, row.template_id || "default"),
+  };
+}
+
 let keySeq = 0;
 export function newLineKey() {
   keySeq += 1;

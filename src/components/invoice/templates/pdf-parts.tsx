@@ -235,7 +235,7 @@ export function NotesTermsPdf({ m, label, color, stacked }: { m: PaperModel; lab
   );
 }
 
-export function SignaturePdf({ m, assets, color, muted, rule, align = "flex-end", noticeStyle }: { m: PaperModel; assets: PaperAssets; color?: string; muted: string; rule: string; align?: "flex-end" | "flex-start" | "center"; noticeStyle?: S }) {
+export function SignaturePdf({ m, assets, muted, rule, align = "flex-end", noticeStyle }: { m: PaperModel; assets: PaperAssets; color?: string; muted: string; rule: string; align?: "flex-end" | "flex-start" | "center"; noticeStyle?: S }) {
   const s = m.signature;
   if (!s.enabled)
     return (

@@ -2,10 +2,9 @@
 
 import { getProfile, getUser } from "@/lib/auth/server";
 import { brandingUrls } from "@/lib/invoice/load";
-import { calcDocument, rowToDocument, sellerFromProfile } from "@/lib/invoice/document";
+import { calcDocument, savedViewDocument } from "@/lib/invoice/document";
 import { buildPaperModel, type PaperModel } from "@/lib/invoice/paper-model";
 import type { PaperAssets } from "@/components/invoice/preview/invoice-paper";
-import type { SellerSnapshot } from "@/lib/invoice/types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -26,11 +25,10 @@ export async function getInvoicePreview(id: string): Promise<InvoicePreviewResul
   ]);
   if (!row) return { ok: false, error: "Invoice not found." };
 
-  // Match the saved-invoice page: drafts follow the current profile; issued invoices keep their snapshot.
-  const seller: SellerSnapshot =
-    row.status === "draft" ? sellerFromProfile(profile) : { ...sellerFromProfile(null), ...(row.seller as SellerSnapshot) };
-  const doc = { ...rowToDocument(row, items ?? []), seller };
+  // Same document as the saved view: drafts follow the profile, issued invoices keep their snapshot,
+  // and the Proforma per-invoice override is applied.
+  const doc = savedViewDocument(row, items ?? [], profile);
   const model = buildPaperModel(doc, calcDocument(doc));
-  const assets = await brandingUrls(supabase, seller);
+  const assets = await brandingUrls(supabase, doc.seller);
   return { ok: true, model, assets };
 }

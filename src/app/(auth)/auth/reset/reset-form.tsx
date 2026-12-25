@@ -5,7 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { authClient } from "@/lib/auth/client";
 import type { AuthState } from "../../actions";
-import { Field, Input } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { RESET_LINK_EXPIRED as EXPIRED, resetErrorMessage } from "@/lib/auth/reset-errors";
 

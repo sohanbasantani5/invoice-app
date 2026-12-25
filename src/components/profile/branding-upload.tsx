@@ -46,14 +46,8 @@ export function BrandingUpload({
     setUrl(null);
   }, [resetKey]);
 
-  useEffect(() => {
-    if (!current) {
-      setUrl(null);
-      return;
-    }
-    setUrl(current);
-  }, [current]);
-
+  // `url` holds the signed URL returned by the upload. It is set in the event handlers below, not
+  // derived in an effect, so the storage path never replaces it.
   function onFile(file: File | undefined) {
     if (!file) return;
     if (!TYPES.includes(file.type)) return toast.error("Use a PNG, JPG, or JPEG image.");
