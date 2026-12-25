@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ProfileRow } from "@/types/database";
 import { normalizeCode } from "./india";
 
 // Lenient on purpose: optional fields with bad formats are warnings, not errors (04 §1, §6).
@@ -39,6 +40,11 @@ export const businessSchema = z.object({
   show_seller_email: z.boolean().default(false),
   show_seller_phone: z.boolean().default(false),
 });
+
+/** A business that is not GST-registered has no GSTIN. Saving "Not registered" clears a stored one. */
+export function clearGstinWhenUnregistered(values: Partial<ProfileRow>): Partial<ProfileRow> {
+  return values.gst_status === "unregistered" ? { ...values, gstin: null } : values;
+}
 
 export const addressTaxSchema = z.object({
   address_line1: optText(),

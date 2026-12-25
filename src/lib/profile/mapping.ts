@@ -56,6 +56,8 @@ export type ProfileSummary = {
   label: string;
   businessName: string;
   gstin: string | null;
+  /** Needed to decide whether the GSTIN may be shown (see visibleGstin). */
+  gstStatus: GstStatus;
   isDefault: boolean;
   logoUrl: string | null;
   defaultTemplateId: string;
@@ -168,12 +170,23 @@ export function overlayProfile(legacy: ProfileRow, bp: BusinessProfileRow): Prof
   return out as ProfileRow;
 }
 
+/**
+ * The GSTIN a business may show, anywhere it is displayed. A business that is not GST-registered
+ * never shows one, even when an old value is still stored. Blank values count as none.
+ */
+export function visibleGstin(gstStatus: GstStatus | null | undefined, gstin: string | null | undefined): string | null {
+  if (gstStatus === "unregistered") return null;
+  const value = (gstin ?? "").trim();
+  return value === "" ? null : value;
+}
+
 export function summarize(bp: BusinessProfileRow & { owner_email?: string | null }, logoUrl: string | null = null): ProfileSummary {
   return {
     id: bp.id,
     label: bp.profile_label,
     businessName: bp.business_name,
-    gstin: bp.gstin,
+    gstin: visibleGstin(bp.gst_status, bp.gstin),
+    gstStatus: bp.gst_status,
     isDefault: Boolean(bp.is_default),
     logoUrl,
     defaultTemplateId: bp.default_template_id || "default",

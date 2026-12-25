@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { Popover as P } from "@base-ui/react/popover";
 import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { type ProfileSummary } from "@/lib/profile/mapping";
+import { type ProfileSummary, visibleGstin } from "@/lib/profile/mapping";
 import { ProfileAvatar } from "@/components/profile/profile-avatar";
 import { switchBusinessProfile } from "@/lib/actions/business-profiles";
 import { AddAccountDialog } from "./add-account-dialog";
@@ -24,7 +24,8 @@ const LONG_PRESS_MS = 450;
 export { ProfileAvatar };
 
 function subtitle(p: ProfileSummary) {
-  return p.gstin ? `GSTIN ${p.gstin}` : p.isDefault ? "Personal" : p.label;
+  const gstin = visibleGstin(p.gstStatus, p.gstin);
+  return gstin ? `GSTIN ${gstin}` : p.isDefault ? "Personal" : p.label;
 }
 
 /** Detail pages belong to one profile: after a switch, go to that section's list instead. */

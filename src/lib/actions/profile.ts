@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getSession } from "@/lib/auth/server";
-import { profileSections, type ProfileSection } from "@/lib/validation/profile";
+import { profileSections, clearGstinWhenUnregistered, type ProfileSection } from "@/lib/validation/profile";
 import { checkGstin } from "@/lib/validation/india";
 import type { ProfileRow } from "@/types/database";
 import { DEFAULT_BODY, DEFAULT_BODY_FALLBACK, DEFAULT_SUBJECT } from "@/lib/invoice/email";
@@ -35,7 +35,7 @@ export async function saveProfileSection(
     return { ok: false, error: "Please check the highlighted fields.", fieldErrors };
   }
 
-  const values: Partial<ProfileRow> = { ...parsed.data };
+  const values: Partial<ProfileRow> = clearGstinWhenUnregistered({ ...parsed.data } as Partial<ProfileRow>);
 
   // GSTIN → fill state and PAN if they're empty (04 §6).
   if (name.data === "address" && values.gstin) {

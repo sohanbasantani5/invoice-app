@@ -171,6 +171,7 @@ describe("business profile mapping", () => {
       label: "TOBC",
       businessName: "TOBC Entertainment (OPC) Pvt Ltd",
       gstin: "27AAECS7931B1ZG",
+      gstStatus: "regular",
       isDefault: false,
       logoUrl: "/api/branding?url=x",
       defaultTemplateId: "proforma-corporate",
