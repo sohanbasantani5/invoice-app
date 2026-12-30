@@ -7,8 +7,10 @@ export type BrainResult = { ok: true; provider: ProviderId; model: string; outpu
 
 type Attempt = { provider: ProviderId; model: string; call: (user: string, signal: AbortSignal) => Promise<Response>; read: (data: unknown) => string | undefined };
 
-const PER_TRY_MS = 3000;
-const TOTAL_MS = 10000;
+/** Slower hosts get longer, so they aren't cut off just before answering. */
+const TIMEOUT_MS: Record<ProviderId, number> = { groq: 2500, nvidia: 3500, cloudflare: 3500, gemini: 6000, openrouter: 9000, cerebras: 3000 };
+/** Room for one hang at several hosts and still reaching the last one. */
+export const TOTAL_MS = 24000;
 
 type Env = Record<string, string | undefined>;
 const clean = (v: string | undefined) => v?.trim() || undefined;
@@ -75,30 +77,36 @@ export function configuredAttempts(env: Env = process.env): Attempt[] {
     for (const model of new Set(models)) list.push(openAiAttempt(provider, url, key, model, params(model)));
   };
 
-  const gemini = clean(env.GEMINI_API_KEY);
-  if (gemini) list.push(geminiAttempt(gemini, clean(env.GEMINI_MODEL) ?? "gemini-3.5-flash-lite"));
+  const groq = clean(env.GROQ_API_KEY);
+  if (groq) add("groq", "https://api.groq.com/openai/v1/chat/completions", groq, [clean(env.GROQ_MODEL) ?? "qwen/qwen3.8-27b", "openai/gpt-oss-20b"], modelParams);
+
+  const nvidia = clean(env.NVIDIA_API_KEY);
+  if (nvidia) {
+    add("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions", nvidia, [clean(env.NVIDIA_MODEL) ?? "nvidia/nemotron-3-ultra-550b-a55b"], () => ({
+      ...PLAIN,
+      chat_template_kwargs: { enable_thinking: false },
+    }));
+  }
 
   const account = clean(env.CLOUDFLARE_ACCOUNT_ID);
   const token = clean(env.CLOUDFLARE_API_TOKEN);
   if (account && token) {
     const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/v1/chat/completions`;
-    // Cloudflare has been retiring older models, so a current one backs up the default.
-    const models = [clean(env.CLOUDFLARE_AI_MODEL) ?? "@cf/meta/llama-3.1-8b-instruct-awq", "@cf/qwen/qwen3.8-27b"];
-    add("cloudflare", url, token, models, (m) => (m.includes("qwen") ? { ...PLAIN, chat_template_kwargs: { enable_thinking: false } } : PLAIN));
+    add("cloudflare", url, token, [clean(env.CLOUDFLARE_AI_MODEL) ?? "@cf/qwen/qwen3.8-27b"], (m) =>
+      m.includes("qwen") ? { ...PLAIN, chat_template_kwargs: { enable_thinking: false } } : PLAIN,
+    );
   }
 
-  const nvidia = clean(env.NVIDIA_API_KEY);
-  if (nvidia) add("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions", nvidia, [clean(env.NVIDIA_MODEL) ?? "google/gemma-3-12b-it"], () => PLAIN);
+  const gemini = clean(env.GEMINI_API_KEY);
+  if (gemini) list.push(geminiAttempt(gemini, clean(env.GEMINI_MODEL) ?? "gemini-3.5-flash-lite"));
 
+  // Only used when a key is added; not part of the measured order.
   const cerebras = clean(env.CEREBRAS_API_KEY);
   if (cerebras) {
     add("cerebras", "https://api.cerebras.ai/v1/chat/completions", cerebras, [clean(env.CEREBRAS_MODEL) ?? "qwen-3.8-27b", "gpt-oss-120b"], (m) => ({
       reasoning_effort: m.startsWith("qwen") ? "none" : "low",
     }));
   }
-
-  const groq = clean(env.GROQ_API_KEY);
-  if (groq) add("groq", "https://api.groq.com/openai/v1/chat/completions", groq, [clean(env.GROQ_MODEL) ?? "openai/gpt-oss-20b", "qwen/qwen3.8-27b"], modelParams);
 
   // The free router picks a different model each time, some of which reason before answering.
   const openrouter = clean(env.OPENROUTER_API_KEY);
@@ -119,7 +127,7 @@ export async function runChain(attempts: Attempt[], user: string): Promise<Brain
       failures.push({ provider: a.provider, model: a.model, status, retryAfter });
     };
     try {
-      const res = await a.call(user, AbortSignal.timeout(Math.min(PER_TRY_MS, left)));
+      const res = await a.call(user, AbortSignal.timeout(Math.min(TIMEOUT_MS[a.provider], left)));
       if (!res.ok) {
         fail(res.status, Number(res.headers.get("retry-after")) || undefined);
         continue;

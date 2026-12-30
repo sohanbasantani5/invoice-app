@@ -4,6 +4,8 @@ import { describeRequest } from "@/lib/voice/intent-prompt";
 import { configuredAttempts, runChain } from "@/lib/voice/providers";
 
 export const runtime = "nodejs";
+// Longer than the provider chain (TOTAL_MS).
+export const maxDuration = 30;
 
 const FALLBACK = { fallback: true } as const;
 

@@ -57,7 +57,7 @@ async function askBrain(transcript: string, scan: ScreenScan): Promise<Brain> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ transcript, route: window.location.pathname + window.location.search, elements: scan.items, savedClients, items }),
-      signal: AbortSignal.timeout(11000),
+      signal: AbortSignal.timeout(26000),
     });
     if (res.status === 429) {
       const limit = (await res.json().catch(() => ({}))) as { source?: string; retryAfter?: number };
