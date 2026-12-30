@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDaysISO, formatAmount, formatDate, formatMoney, paiseToInput, parseRupeesToPaise, todayISO } from "@/lib/format";
+import { addDaysISO, formatAmount, formatDate, formatMoney, formatQtyUnit, paiseToInput, parseRupeesToPaise, todayISO } from "@/lib/format";
 
 describe("format", () => {
   it("formats money in Indian grouping", () => {
@@ -30,5 +30,20 @@ describe("format", () => {
     expect(formatDate("bad")).toBe("");
     expect(addDaysISO("2026-12-28", 7)).toBe("2027-01-04");
     expect(todayISO(new Date("2026-03-31T20:00:00Z"))).toBe("2026-04-01");
+  });
+  it("formats quantity and unit with singular forms for 1", () => {
+    expect(formatQtyUnit(1, "days")).toBe("1 day");
+    expect(formatQtyUnit(1, "hours")).toBe("1 hour");
+    expect(formatQtyUnit(1, "hrs")).toBe("1 hr");
+    expect(formatQtyUnit(1, "videos")).toBe("1 video");
+    expect(formatQtyUnit(1, "projects")).toBe("1 project");
+    expect(formatQtyUnit(1, "reels")).toBe("1 reel");
+    expect(formatQtyUnit(1, "pieces")).toBe("1 piece");
+    expect(formatQtyUnit(1, "pcs")).toBe("1 pc");
+    expect(formatQtyUnit(1, "nos")).toBe("1 nos");
+    expect(formatQtyUnit(2, "days")).toBe("2 days");
+    expect(formatQtyUnit("1", "videos")).toBe("1 video");
+    expect(formatQtyUnit(1.5, "days")).toBe("1.5 days");
+    expect(formatQtyUnit(3, null)).toBe("3");
   });
 });

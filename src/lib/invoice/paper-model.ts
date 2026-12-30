@@ -9,7 +9,7 @@ import { ACCENTS } from "./template-tokens";
 import { buildSignatureState, type SignatureState } from "./signature";
 import { extractPanFromGstin } from "@/lib/india/gstin";
 import { stateLabel, stateName } from "@/lib/india/states";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, formatQtyUnit } from "@/lib/format";
 import { formatClientAddressLines } from "@/lib/address/format-client-address";
 import { cleanTaxId } from "./tax-ids";
 
@@ -101,8 +101,7 @@ const join = (parts: (string | null | undefined)[], sep = ", ") =>
   parts.map((p) => (p ?? "").trim()).filter(Boolean).join(sep);
 
 function qtyText(q: number, unit: string | null | undefined): string {
-  const n = Number.isInteger(q) ? String(q) : String(Number(q.toFixed(3)));
-  return unit && unit !== "nos" ? `${n} ${unit}` : n;
+  return unit && unit !== "nos" ? formatQtyUnit(q, unit) : formatQtyUnit(q, null);
 }
 
 /** upi://pay link for the scan-to-pay QR (01 §6). Null when there's nothing to pay or no UPI ID. */

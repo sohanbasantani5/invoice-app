@@ -52,3 +52,32 @@ export function addDaysISO(iso: string, days: number): string {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
+
+const SINGULAR_UNIT: Record<string, string> = {
+  days: "day",
+  hours: "hour",
+  hrs: "hr",
+  videos: "video",
+  projects: "project",
+  reels: "reel",
+  pieces: "piece",
+  pcs: "pc",
+  months: "month",
+  episodes: "episode",
+  sessions: "session",
+  designs: "design",
+  edits: "edit",
+};
+
+/** Display-only quantity + unit label: converts known plural units to singular when qty is 1 (`nos` stays `nos`). */
+export function formatQtyUnit(qty: number | string, unit: string | null | undefined): string {
+  const n = Number(qty);
+  const qtyLabel = Number.isFinite(n) ? (Number.isInteger(n) ? String(n) : String(Number(n.toFixed(3)))) : String(qty);
+  const raw = (unit ?? "").trim();
+  if (!raw) return qtyLabel;
+  if (n === 1) {
+    const singular = SINGULAR_UNIT[raw.toLowerCase()];
+    return `${qtyLabel} ${singular ?? raw}`;
+  }
+  return `${qtyLabel} ${raw}`;
+}

@@ -15,6 +15,12 @@ import { readVoiceContext } from "@/lib/voice/voice-bus";
 
 const E_OUT = [0.22, 1, 0.36, 1] as const;
 
+const STARTER_CHIPS = [
+  "New invoice, 1 day, ₹5,000",
+  "2 projects, total ₹1 lakh, 15 days due",
+  "Proforma invoice, 3 videos at ₹10k each",
+] as const;
+
 type Progress = { current: number; total: number; label: string };
 
 /** Right-side floating `T` pill and one-shot text-to-action command card. */
@@ -194,6 +200,26 @@ export function TextAgent() {
               placeholder="Describe what to build… e.g. Create a new invoice for Pragya, 2 projects, total 1 lakh, 15 days due"
               className="w-full resize-none rounded-xl border border-emerald-400/20 bg-black/20 px-3 py-2 text-xs leading-relaxed text-[#f1f8f3] placeholder:text-emerald-100/40 focus:border-emerald-400/50 focus:outline-none disabled:opacity-60"
             />
+
+            {!busy && (
+              <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Starter prompts">
+                {STARTER_CHIPS.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => {
+                      setPrompt(chip);
+                      setError(null);
+                      setStatus(null);
+                      requestAnimationFrame(() => inputRef.current?.focus());
+                    }}
+                    className="rounded-full border border-emerald-400/20 bg-white/5 px-2 py-0.5 text-[10px] leading-snug text-emerald-100/75 transition hover:border-emerald-400/40 hover:bg-emerald-400/10 hover:text-emerald-50"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {(planning || progress) && (
               <div className="mt-2 flex items-center gap-2 text-[11px] text-emerald-200/90" aria-live="polite">
