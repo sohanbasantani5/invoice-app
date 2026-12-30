@@ -14,7 +14,7 @@ import { emitVoiceAction, readVoiceContext } from "./voice-bus";
 
 export const NOT_UNDERSTOOD = "Sorry, I didn't get that. Try saying it again";
 
-const PROVIDERS: Record<string, string> = { cerebras: "Cerebras", groq: "Groq", gemini: "Gemini" };
+const PROVIDERS: Record<string, string> = { gemini: "Gemini", cloudflare: "Cloudflare", nvidia: "NVIDIA", cerebras: "Cerebras", groq: "Groq", openrouter: "OpenRouter" };
 const providerName = (id: string) => PROVIDERS[id] ?? id;
 
 /** Says where a 429 came from, so a provider quota is never mistaken for something else. */
@@ -57,7 +57,7 @@ async function askBrain(transcript: string, scan: ScreenScan): Promise<Brain> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ transcript, route: window.location.pathname + window.location.search, elements: scan.items, savedClients, items }),
-      signal: AbortSignal.timeout(9000),
+      signal: AbortSignal.timeout(11000),
     });
     if (res.status === 429) {
       const limit = (await res.json().catch(() => ({}))) as { source?: string; retryAfter?: number };

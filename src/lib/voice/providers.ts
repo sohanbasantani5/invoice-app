@@ -1,18 +1,25 @@
 /** The intent brain's providers, tried in order until one answers. Keys stay on the server. */
 import { modelParams, SYSTEM_PROMPT } from "./intent-prompt";
 
-export type ProviderId = "cerebras" | "groq" | "gemini";
+export type ProviderId = "gemini" | "cloudflare" | "nvidia" | "cerebras" | "groq" | "openrouter";
 export type Failure = { provider: ProviderId; model: string; status: number; retryAfter?: number };
 export type BrainResult = { ok: true; provider: ProviderId; model: string; output: unknown } | { ok: false; failures: Failure[] };
 
 type Attempt = { provider: ProviderId; model: string; call: (user: string, signal: AbortSignal) => Promise<Response>; read: (data: unknown) => string | undefined };
 
 const PER_TRY_MS = 3000;
-const TOTAL_MS = 8000;
+const TOTAL_MS = 10000;
 
 type Env = Record<string, string | undefined>;
 const clean = (v: string | undefined) => v?.trim() || undefined;
 
+/** The JSON object in a reply that may carry reasoning or code fences around it. */
+export function jsonText(reply: string | undefined): string {
+  const text = (reply ?? "").replace(/<think>[\s\S]*?<\/think>/g, "");
+  return text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
+}
+
+/** `params` override the defaults; `response_format: undefined` drops it for hosts that may reject it. */
 function openAiAttempt(provider: ProviderId, url: string, key: string, model: string, params: Record<string, unknown>): Attempt {
   return {
     provider,
@@ -23,10 +30,10 @@ function openAiAttempt(provider: ProviderId, url: string, key: string, model: st
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           model,
-          ...params,
           temperature: 0,
           max_tokens: 300,
           response_format: { type: "json_object" },
+          ...params,
           messages: [
             { role: "system", content: SYSTEM_PROMPT },
             { role: "user", content: user },
@@ -58,23 +65,45 @@ function geminiAttempt(key: string, model: string): Attempt {
   };
 }
 
+const PLAIN = { max_tokens: 350, response_format: undefined };
+
+/** Every provider with a key, in the order they are tried. */
 export function configuredAttempts(env: Env = process.env): Attempt[] {
   const list: Attempt[] = [];
-  const cerebras = clean(env.CEREBRAS_API_KEY);
-  if (cerebras) {
-    const url = "https://api.cerebras.ai/v1/chat/completions";
-    for (const model of [clean(env.CEREBRAS_MODEL) ?? "qwen-3.8-27b", "gpt-oss-120b"]) {
-      if (list.some((a) => a.model === model)) continue;
-      list.push(openAiAttempt("cerebras", url, cerebras, model, { reasoning_effort: model.startsWith("qwen") ? "none" : "low" }));
-    }
-  }
-  const groq = clean(env.GROQ_API_KEY);
-  if (groq) {
-    const models = [clean(env.GROQ_MODEL) ?? "openai/gpt-oss-20b", "qwen/qwen3.8-27b"];
-    for (const model of new Set(models)) list.push(openAiAttempt("groq", "https://api.groq.com/openai/v1/chat/completions", groq, model, modelParams(model)));
-  }
+  /** One attempt per distinct model. */
+  const add = (provider: ProviderId, url: string, key: string, models: string[], params: (model: string) => Record<string, unknown>) => {
+    for (const model of new Set(models)) list.push(openAiAttempt(provider, url, key, model, params(model)));
+  };
+
   const gemini = clean(env.GEMINI_API_KEY);
   if (gemini) list.push(geminiAttempt(gemini, clean(env.GEMINI_MODEL) ?? "gemini-3.5-flash-lite"));
+
+  const account = clean(env.CLOUDFLARE_ACCOUNT_ID);
+  const token = clean(env.CLOUDFLARE_API_TOKEN);
+  if (account && token) {
+    const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/v1/chat/completions`;
+    // Cloudflare has been retiring older models, so a current one backs up the default.
+    const models = [clean(env.CLOUDFLARE_AI_MODEL) ?? "@cf/meta/llama-3.1-8b-instruct-awq", "@cf/qwen/qwen3.8-27b"];
+    add("cloudflare", url, token, models, (m) => (m.includes("qwen") ? { ...PLAIN, chat_template_kwargs: { enable_thinking: false } } : PLAIN));
+  }
+
+  const nvidia = clean(env.NVIDIA_API_KEY);
+  if (nvidia) add("nvidia", "https://integrate.api.nvidia.com/v1/chat/completions", nvidia, [clean(env.NVIDIA_MODEL) ?? "google/gemma-3-12b-it"], () => PLAIN);
+
+  const cerebras = clean(env.CEREBRAS_API_KEY);
+  if (cerebras) {
+    add("cerebras", "https://api.cerebras.ai/v1/chat/completions", cerebras, [clean(env.CEREBRAS_MODEL) ?? "qwen-3.8-27b", "gpt-oss-120b"], (m) => ({
+      reasoning_effort: m.startsWith("qwen") ? "none" : "low",
+    }));
+  }
+
+  const groq = clean(env.GROQ_API_KEY);
+  if (groq) add("groq", "https://api.groq.com/openai/v1/chat/completions", groq, [clean(env.GROQ_MODEL) ?? "openai/gpt-oss-20b", "qwen/qwen3.8-27b"], modelParams);
+
+  // The free router picks a different model each time, some of which reason before answering.
+  const openrouter = clean(env.OPENROUTER_API_KEY);
+  if (openrouter) add("openrouter", "https://openrouter.ai/api/v1/chat/completions", openrouter, ["openrouter/free"], () => ({ max_tokens: 600, response_format: undefined }));
+
   return list;
 }
 
@@ -95,7 +124,7 @@ export async function runChain(attempts: Attempt[], user: string): Promise<Brain
         fail(res.status, Number(res.headers.get("retry-after")) || undefined);
         continue;
       }
-      const output: unknown = JSON.parse(a.read(await res.json()) ?? "");
+      const output: unknown = JSON.parse(jsonText(a.read(await res.json())));
       return { ok: true, provider: a.provider, model: a.model, output };
     } catch {
       fail(0);
