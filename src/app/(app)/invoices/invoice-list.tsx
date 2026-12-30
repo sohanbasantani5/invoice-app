@@ -263,7 +263,7 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
                     <td className="px-3 py-3 whitespace-nowrap text-ink-2">
                       {formatDate(inv.issueDate)}
                       {inv.dueDate && (
-                        <span className={cn("block text-[11px]", overdue ? "text-danger" : "text-ink-3")}>Due {formatDate(inv.dueDate)}</span>
+                        <span className={cn("block text-[11px]", overdue ? "font-medium text-[#b91c1c] dark:text-[#fca5a5]" : "text-ink-3")}>Due {formatDate(inv.dueDate)}</span>
                       )}
                     </td>
                     <td className="px-3 py-3">

@@ -33,15 +33,15 @@ const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "Ju
 
 const PILL: Record<CalendarKind, string> = {
   issue: "bg-[#E3F3EA] text-[#14533C] dark:bg-[#173a2c] dark:text-[#7fd0ad]",
-  due: "bg-[#FFF1DC] text-[#9A5B0B] dark:bg-[#3a2a12] dark:text-[#e5b062]",
-  overdue: "bg-[#FDE7E7] text-[#B23A3A] dark:bg-[#3a1b1b] dark:text-[#ec8c8c]",
-  paid: "bg-[#DDFB4B] text-[#0D231C]",
+  due: "border border-[#fcd34d] bg-[#fef3c7] font-semibold text-[#92400e] dark:border-amber-500/40 dark:bg-amber-950/70 dark:text-[#fcd34d]",
+  overdue: "border border-[#fca5a5] bg-[#fee2e2] font-semibold text-[#991b1b] dark:border-red-500/40 dark:bg-red-950/70 dark:text-[#fca5a5]",
+  paid: "border border-[#6ee7b7] bg-[#d1fae5] font-semibold text-[#065f46] dark:border-emerald-500/40 dark:bg-emerald-950/70 dark:text-[#6ee7b7]",
 };
 const DOT: Record<CalendarKind, string> = {
   issue: "bg-[#2E9B72]",
-  due: "bg-[#D98A1F]",
-  overdue: "bg-[#D45454]",
-  paid: "bg-[#B9DB2E]",
+  due: "bg-[#d97706]",
+  overdue: "bg-[#dc2626]",
+  paid: "bg-[#059669]",
 };
 
 const href = (e: CalendarEvent) => (e.status === "draft" ? `/invoices/${e.invoiceId}/edit` : `/invoices/${e.invoiceId}`);
