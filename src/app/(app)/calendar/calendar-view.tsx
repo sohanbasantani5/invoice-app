@@ -6,10 +6,12 @@ import * as m from "motion/react-m";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatDate, formatMoney } from "@/lib/format";
+import { useVoiceActions } from "@/lib/voice/use-voice-actions";
 import {
   KIND_LABEL,
   buildCalendarEvents,
   comingUp,
+  dayInMonth,
   eventsByDate,
   monthGrid,
   shiftMonth,
@@ -50,10 +52,21 @@ function EventRow({ e }: { e: CalendarEvent }) {
   );
 }
 
-export function CalendarView({ invoices, today }: { invoices: CalendarInvoice[]; today: string }) {
+export function CalendarView({ invoices, today, initialDay }: { invoices: CalendarInvoice[]; today: string; initialDay?: number }) {
   const [year, setYear] = useState(Number(today.slice(0, 4)));
   const [month, setMonth] = useState(Number(today.slice(5, 7)) - 1);
-  const [selected, setSelected] = useState(today);
+  const [selected, setSelected] = useState(
+    () => (initialDay ? dayInMonth(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, initialDay) : null) ?? today,
+  );
+
+  // "Select 24" picks that day in the month on screen.
+  useVoiceActions((action) => {
+    if (action.type !== "select_calendar_date") return;
+    const date = dayInMonth(year, month, action.day);
+    if (!date) return `${MONTH_NAMES[month]} has no day ${action.day}`;
+    setSelected(date);
+    return `Selected ${formatDate(date)}`;
+  });
 
   const events = useMemo(() => buildCalendarEvents(invoices, today), [invoices, today]);
   const byDate = useMemo(() => eventsByDate(events), [events]);

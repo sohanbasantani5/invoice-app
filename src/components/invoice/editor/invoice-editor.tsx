@@ -24,7 +24,7 @@ import { qrDataUrl, useQr } from "../preview/use-assets";
 import { StatusPill } from "../status-pill";
 import { EmailButton } from "../email-button";
 import { buyerFormFromClient, calcDocument, emptyLine, formToDocument } from "@/lib/invoice/document";
-import { useVoiceActions } from "@/lib/voice/use-voice-actions";
+import { useVoiceActions, useVoiceContext } from "@/lib/voice/use-voice-actions";
 import { BUYER_FIELD, applyAddItems, findStateCode, matchClient, pickTargetLine, toInputNumber } from "@/lib/voice/editor-actions";
 import { buildPaperModel } from "@/lib/invoice/paper-model";
 import { createDraftAutosaver } from "@/lib/invoice/draft-autosave";
@@ -449,6 +449,11 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
     return () => document.removeEventListener("focusin", onFocus);
   }, []);
 
+  useVoiceContext(() => ({
+    savedClients: clients.map((c) => c.name),
+    items: (getValues("lines") as LineFormValues[]).map((l, index) => ({ index, name: l.name ?? "", qty: l.quantity ?? "", rate: l.rate ?? "" })),
+  }));
+
   useVoiceActions((action) => {
     switch (action.type) {
       case "add_items": {
@@ -459,11 +464,21 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
       }
       case "set_rate":
       case "set_quantity": {
-        const i = pickTargetLine(getValues("lines") as LineFormValues[], activeLine.current);
-        if (i < 0) return "No line item";
+        const lines = getValues("lines") as LineFormValues[];
+        const i = action.index ?? pickTargetLine(lines, activeLine.current);
+        if (i < 0 || i >= lines.length) return action.index == null ? "No line item" : `No item ${action.index + 1}`;
         const isRate = action.type === "set_rate";
         setValue(`lines.${i}.${isRate ? "rate" : "quantity"}`, toInputNumber(isRate ? action.rate : action.quantity), { shouldDirty: true });
         return isRate ? `Rate ${toInputNumber(action.rate)}` : `Quantity ${toInputNumber(action.quantity)}`;
+      }
+      case "delete_item": {
+        const lines = getValues("lines") as LineFormValues[];
+        const i = action.index === -1 ? lines.length - 1 : action.index;
+        if (i < 0 || i >= lines.length) return `No item ${i + 1}`;
+        const rest = lines.filter((_, n) => n !== i);
+        setValue("lines", rest.length ? rest : [emptyLine(canTax ? defaultGst : 0)], { shouldDirty: true });
+        activeLine.current = -1;
+        return `Deleted item ${i + 1}`;
       }
       case "set_client": {
         const c = matchClient(clients, action.name);

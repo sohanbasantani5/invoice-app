@@ -7,7 +7,8 @@ import type { CalendarInvoice } from "@/lib/calendar/events";
 
 export const metadata = { title: "Calendar" };
 
-export default async function CalendarPage() {
+export default async function CalendarPage({ searchParams }: PageProps<"/calendar">) {
+  const day = Number((await searchParams).day) || undefined;
   const { supabase, user } = await getUser();
   if (!user) redirect("/login");
   const { data } = await supabase
@@ -29,7 +30,7 @@ export default async function CalendarPage() {
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-8 md:px-6">
       <PageHeader title="Calendar" description="Issue dates, due dates and payments for your invoices." />
-      <CalendarView invoices={invoices} today={todayISO()} />
+      <CalendarView key={day ?? "today"} invoices={invoices} today={todayISO()} initialDay={day} />
     </div>
   );
 }

@@ -7,8 +7,11 @@
 export type VoiceAction =
   | { type: "navigate"; path: string }
   | { type: "add_items"; names: string[] }
-  | { type: "set_rate"; rate: number }
-  | { type: "set_quantity"; quantity: number }
+  | { type: "set_rate"; rate: number; index?: number }
+  | { type: "set_quantity"; quantity: number; index?: number }
+  /** `index` is 0-based; -1 means the last line. */
+  | { type: "delete_item"; index: number }
+  | { type: "select_calendar_date"; day: number }
   | { type: "set_client"; name: string }
   | { type: "save" }
   | { type: "download" }
@@ -130,6 +133,16 @@ const DEVANAGARI: Record<string, string> = {
   टेम्पलेट: "template",
   कॉर्पोरेट: "corporate",
   बंद: "band",
+  डिलीट: "delete",
+  हटाओ: "hatao",
+  हटा: "hatao",
+  पहला: "pehla",
+  दूसरा: "dusra",
+  तीसरा: "teesra",
+  चौथा: "chautha",
+  वाला: "wala",
+  तारीख: "date",
+  डैशबोर्ड्स: "dashboard",
   ऐड: "add",
   एड: "add",
   पचास: "pachas",
@@ -230,7 +243,7 @@ const KEYWORDS: Record<string, Kind> = {
 const WEAK_ITEMS = new Set(["add", "jodo", "jod"]);
 
 const NAV_TARGETS: Record<string, string> = {
-  dashboard: "/dashboard", home: "/dashboard",
+  dashboard: "/dashboard", dashboards: "/dashboard", home: "/dashboard",
   invoice: "/invoices", invoices: "/invoices", bill: "/invoices", bills: "/invoices",
   client: "/clients", clients: "/clients", customer: "/clients", customers: "/clients",
   setting: "/settings", settings: "/settings",
@@ -251,7 +264,7 @@ const NAV_FILLER = new Set([
 
 const TRIGGERS = new Set<string>([
   ...Object.keys(KEYWORDS), ...WEAK_ITEMS, ...Object.keys(NAV_TARGETS), ...NEW_WORDS,
-  "go", "open", "kholo", "jao", "scroll", "sidebar", "theme", "template",
+  "go", "open", "kholo", "jao", "scroll", "sidebar", "theme", "template", "delete", "remove", "move",
 ]);
 
 // ─── clause splitting ────────────────────────────────────────────────────────
@@ -284,6 +297,58 @@ function splitClauses(tokens: string[]): string[][] {
 
 const ADD_LEAD = new Set(["add", "jodo", "jod", "item", "items"]);
 
+const SCROLL_UP = new Set(["up", "upar", "oopar", "above"]);
+const SCROLL_DOWN = new Set(["down", "neeche", "niche", "nichey", "below"]);
+const SCROLL_FILLER = new Set(["move", "little", "bit", "thoda", "sa", "some", "more", "slightly"]);
+
+const DATE_FILLER = new Set(["open", "select", "show", "the", "date", "day", "on", "in", "of", "calendar", "calender", "mein", "me", "ko", "pe", "par", "kholo", "karo", "kar", "do"]);
+
+/** "open 24th date on calendar", "select 24". */
+function parseCalendarDate(core: string[]): VoiceAction | null {
+  if (!core.some((t) => ["calendar", "calender", "date", "select"].includes(t))) return null;
+  const rest = core.filter((t) => !DATE_FILLER.has(t));
+  if (rest.length !== 1) return null;
+  const day = Number(/^(\d{1,2})(?:st|nd|rd|th)?$/.exec(rest[0])?.[1] ?? 0);
+  return day >= 1 && day <= 31 ? { type: "select_calendar_date", day } : null;
+}
+
+const DELETE_WORDS = new Set(["delete", "remove", "hatao"]);
+const ROW_WORDS = new Set(["item", "items", "line", "row"]);
+const ORDINALS: Record<string, number> = {
+  first: 1, pehla: 1, pahla: 1, "1st": 1, one: 1,
+  second: 2, dusra: 2, doosra: 2, "2nd": 2, two: 2,
+  third: 3, teesra: 3, tisra: 3, "3rd": 3, three: 3,
+  fourth: 4, chautha: 4, "4th": 4, four: 4,
+};
+
+/** Delete / targeted edit. These must never fall through to "add items". */
+function parseLineEdit(tokens: string[]): VoiceAction | null {
+  const raw = tokens.join(" ");
+  if (tokens.some((t) => DELETE_WORDS.has(t)) && tokens.some((t) => ROW_WORDS.has(t))) {
+    if (tokens.includes("last")) return { type: "delete_item", index: -1 };
+    const n = tokens.map((t) => ORDINALS[t] ?? (/^\d{1,2}$/.test(t) ? Number(t) : 0)).find((v) => v > 0);
+    return n ? { type: "delete_item", index: n - 1 } : { type: "unknown", raw };
+  }
+  const at = tokens.findIndex((t) => KEYWORDS[t] === "quantity" || KEYWORDS[t] === "rate");
+  if (at < 0) return null;
+  const isRate = KEYWORDS[tokens[at]] === "rate";
+  const build = (value: number, index: number): VoiceAction =>
+    isRate ? { type: "set_rate", rate: value, index } : { type: "set_quantity", quantity: value, index };
+  const row = /\b(?:item|line|row) (\d{1,2})\b/.exec(raw);
+  if (row) {
+    const rest = raw.replace(row[0], " ").split(" ").filter(Boolean);
+    const value = parseNumber(rest.slice(rest.findIndex((t) => KEYWORDS[t] === (isRate ? "rate" : "quantity")) + 1).filter((t) => t !== "to"));
+    return value != null && Number(row[1]) > 0 ? build(value, Number(row[1]) - 1) : { type: "unknown", raw };
+  }
+  // "quantity 1 to 10" means line 1. A rate "50 to 60" is ambiguous, so it needs "item N".
+  const after = tokens.slice(at + 1);
+  if (!isRate && /^\d{1,2}$/.test(after[0] ?? "") && after[1] === "to") {
+    const value = parseNumber(after.slice(2));
+    if (value != null && Number(after[0]) > 0) return build(value, Number(after[0]) - 1);
+  }
+  return null;
+}
+
 function parseShellCommand(core: string[]): VoiceAction | null {
   const has = (...w: string[]) => w.some((x) => core.includes(x));
   const rest = core.filter((t) => !NAV_FILLER.has(t));
@@ -302,9 +367,9 @@ function parseShellCommand(core: string[]): VoiceAction | null {
     if (has("up", "upar")) return { type: "scroll", to: "up" };
     return { type: "scroll", to: "down" };
   }
-  const dirs = rest.filter((t) => ["neeche", "niche", "nichey", "upar", "oopar", "up", "down"].includes(t));
-  if (dirs.length === 1 && rest.length === 1) {
-    return { type: "scroll", to: ["upar", "oopar", "up"].includes(dirs[0]) ? "up" : "down" };
+  const moving = rest.filter((t) => !SCROLL_FILLER.has(t));
+  if (moving.length === 1 && (SCROLL_UP.has(moving[0]) || SCROLL_DOWN.has(moving[0]))) {
+    return { type: "scroll", to: SCROLL_UP.has(moving[0]) ? "up" : "down" };
   }
   if (rest.length === 1 && (rest[0] === "top" || rest[0] === "bottom") && has("jao", "go", "to", "pe", "par")) {
     return { type: "scroll", to: rest[0] === "top" ? "top" : "bottom" };
@@ -432,6 +497,9 @@ function parseClause(tokens: string[]): VoiceAction {
       core.every((t) => NEW_WORDS.has(t) || NAV_TARGETS[t] === "/invoices" || NAV_FILLER.has(t))) {
     return { type: "navigate", path: "/invoices/new" };
   }
+
+  const targeted = parseLineEdit(core) ?? parseCalendarDate(core);
+  if (targeted) return targeted;
 
   // Scroll, theme and sidebar: whole-clause shell commands.
   const shell = parseShellCommand(core);

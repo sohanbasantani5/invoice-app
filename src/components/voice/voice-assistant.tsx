@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { Mic, MicOff, Square } from "lucide-react";
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
-import { parseCommand, type ShellVoiceAction } from "@/lib/voice/command-parser";
+import { parseCommand, type ShellVoiceAction, type VoiceAction } from "@/lib/voice/command-parser";
+import { isFastPath } from "@/lib/voice/intent";
 import { createSpeechProvider, UNSUPPORTED_MESSAGE, type SpeechProvider, type VoiceLanguage } from "@/lib/voice/speech-provider";
-import { emitVoiceAction } from "@/lib/voice/voice-bus";
+import { emitVoiceAction, readVoiceContext } from "@/lib/voice/voice-bus";
 import { scrollPage } from "@/lib/voice/scroll";
 import { getSidebarCollapsed, setSidebarCollapsed } from "@/components/shell/sidebar-state";
 
@@ -31,6 +32,23 @@ const NEEDS_EDITOR = "Open an invoice first";
 
 function formatMs(ms: number) {
   return ms < 1 ? "<1ms" : `${Math.round(ms)}ms`;
+}
+
+/** Ask the intent brain; null means "use the local parser" (no key, offline, slow or nothing understood). */
+async function askBrain(transcript: string): Promise<VoiceAction[] | null> {
+  try {
+    const res = await fetch("/api/voice/intent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ transcript, route: window.location.pathname, ...readVoiceContext() }),
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { fallback?: boolean; actions?: VoiceAction[] };
+    return !data.fallback && data.actions?.length ? data.actions : null;
+  } catch {
+    return null;
+  }
 }
 
 function navLabel(path: string): string {
@@ -90,23 +108,31 @@ export function VoiceAssistant() {
     [router],
   );
 
+  // Commands run one after another, in the order they were spoken, even when one waits for the network.
+  const queue = useRef<Promise<void>>(Promise.resolve());
   const handleFinal = useCallback(
     (spoken: string) => {
-      const t0 = performance.now();
-      const actions = parseCommand(spoken);
-      const ms = performance.now() - t0;
-      setText(spoken);
-      if (!actions.length) return;
-      const parts = actions.map((a) => {
-        if (a.type === "navigate" || a.type === "scroll" || a.type === "theme" || a.type === "sidebar" || a.type === "unknown") return run(a);
-        const result = emitVoiceAction(a);
-        return result ? (result.message ?? "Done") : NEEDS_EDITOR;
-      });
-      flash(setBadge, badgeTimer, `${parts.join(" · ")} · ${formatMs(ms)}`, 3500);
+      queue.current = queue.current.then(async () => {
+        const t0 = performance.now();
+        setText(spoken);
+        const actions = (isFastPath(spoken) ? null : await askBrain(spoken)) ?? parseCommand(spoken);
+        const ms = performance.now() - t0;
+        if (!actions.length) return;
+        const parts = actions.map((a) => {
+          if (a.type === "navigate" || a.type === "scroll" || a.type === "theme" || a.type === "sidebar" || a.type === "unknown") return run(a);
+          const result = emitVoiceAction(a);
+          if (result?.message) return result.message;
+          if (a.type === "select_calendar_date") {
+            router.push(`/calendar?day=${a.day}`);
+            return `Calendar, day ${a.day}`;
+          }
+          return NEEDS_EDITOR;
+        });
+        flash(setBadge, badgeTimer, `${parts.join(" · ")} · ${formatMs(ms)}`, 3500);
+      }).catch(() => flash(setHint, hintTimer, "That command failed", 3000));
     },
-    [run, flash],
+    [run, flash, router],
   );
-
   useEffect(() => {
     const p = createSpeechProvider();
     providerRef.current = p;

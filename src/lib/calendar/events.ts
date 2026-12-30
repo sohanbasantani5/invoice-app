@@ -111,3 +111,8 @@ export function shiftMonth(year: number, month: number, delta: number): { year: 
   const t = year * 12 + month + delta;
   return { year: Math.floor(t / 12), month: ((t % 12) + 12) % 12 };
 }
+/** ISO date for a day number in a month (0-based month); null when that month has no such day. */
+export function dayInMonth(year: number, month: number, day: number): string | null {
+  const d = new Date(Date.UTC(year, month, day));
+  return day >= 1 && d.getUTCMonth() === month ? d.toISOString().slice(0, 10) : null;
+}

@@ -1,4 +1,5 @@
 import type { EditorVoiceAction } from "./command-parser";
+import type { IntentItem } from "./intent";
 
 /** A handler returns a short human message for the notch badge (e.g. "Added 3 items"). */
 export type VoiceActionHandler = (action: EditorVoiceAction) => string | void;
@@ -23,4 +24,19 @@ export function emitVoiceAction(action: EditorVoiceAction): VoiceActionResult | 
     if (typeof m === "string" && message == null) message = m;
   }
   return { ok: true, message };
+}
+
+/** What the open page can tell the intent brain (saved clients, current line items). */
+export type VoiceContext = { savedClients: string[]; items: IntentItem[] };
+let contextProvider: (() => VoiceContext) | null = null;
+
+export function provideVoiceContext(provider: () => VoiceContext): () => void {
+  contextProvider = provider;
+  return () => {
+    if (contextProvider === provider) contextProvider = null;
+  };
+}
+
+export function readVoiceContext(): VoiceContext {
+  return contextProvider?.() ?? { savedClients: [], items: [] };
 }
