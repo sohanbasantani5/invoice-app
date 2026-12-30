@@ -23,7 +23,9 @@ import { ScaledPaper } from "../preview/scaled-paper";
 import { qrDataUrl, useQr } from "../preview/use-assets";
 import { StatusPill } from "../status-pill";
 import { EmailButton } from "../email-button";
-import { calcDocument, formToDocument } from "@/lib/invoice/document";
+import { buyerFormFromClient, calcDocument, emptyLine, formToDocument } from "@/lib/invoice/document";
+import { useVoiceActions } from "@/lib/voice/use-voice-actions";
+import { applyAddItems, matchClient, pickTargetLine, toInputNumber } from "@/lib/voice/editor-actions";
 import { buildPaperModel } from "@/lib/invoice/paper-model";
 import { createDraftAutosaver } from "@/lib/invoice/draft-autosave";
 import {
@@ -40,10 +42,10 @@ import { chargesTax } from "@/lib/invoice/doc-type";
 import { saveInvoice, type SaveMode } from "@/lib/actions/invoice";
 import { DeleteInvoicesDialog, type DeletableInvoice } from "../delete-invoices";
 import type { EmailConfig } from "@/lib/invoice/email";
-import type { InvoiceFormValues } from "@/lib/validation/invoice";
+import type { InvoiceFormValues, LineFormValues } from "@/lib/validation/invoice";
 import type { SellerSnapshot } from "@/lib/invoice/types";
 import type { ClientRow, InvoiceStatus, ItemRow } from "@/types/database";
-import { stateLabel } from "@/lib/india/states";
+import { EXPORT_STATE_CODE, stateLabel } from "@/lib/india/states";
 import { ProfileAvatar } from "@/components/profile/profile-avatar";
 import { isAvatarRef } from "@/lib/profile/avatar-ref";
 import { cn } from "@/lib/utils";
@@ -435,6 +437,63 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
     [setValue],
   );
 
+  // ─── Voice commands (experimental) ─────────────────────────────────────────
+  const activeLine = useRef(-1);
+  useEffect(() => {
+    const onFocus = (e: FocusEvent) => {
+      const m = /^line-(\d+)-/.exec((e.target as HTMLElement | null)?.id ?? "");
+      if (m) activeLine.current = Number(m[1]);
+    };
+    document.addEventListener("focusin", onFocus);
+    return () => document.removeEventListener("focusin", onFocus);
+  }, []);
+
+  useVoiceActions((action) => {
+    switch (action.type) {
+      case "add_items": {
+        const r = applyAddItems(getValues("lines") as LineFormValues[], action.names, () => emptyLine(canTax ? defaultGst : 0));
+        setValue("lines", r.lines, { shouldDirty: true });
+        activeLine.current = r.lastIndex;
+        return `Added ${action.names.length} item${action.names.length === 1 ? "" : "s"}`;
+      }
+      case "set_rate":
+      case "set_quantity": {
+        const i = pickTargetLine(getValues("lines") as LineFormValues[], activeLine.current);
+        if (i < 0) return "No line item";
+        const isRate = action.type === "set_rate";
+        setValue(`lines.${i}.${isRate ? "rate" : "quantity"}`, toInputNumber(isRate ? action.rate : action.quantity), { shouldDirty: true });
+        return isRate ? `Rate ${toInputNumber(action.rate)}` : `Quantity ${toInputNumber(action.quantity)}`;
+      }
+      case "set_client": {
+        const c = matchClient(clients, action.name);
+        const b = c ? buyerFormFromClient(c) : { ...buyerFormFromClient(null), name: action.name };
+        setValue("buyer", b, { shouldDirty: true });
+        setValue("client_id", c?.id ?? null, { shouldDirty: true });
+        onClientState(b.client_type === "overseas" ? EXPORT_STATE_CODE : (b.state_code ?? ""));
+        return `Client ${b.name}`;
+      }
+      case "save":
+        void save("save");
+        return "Saving";
+      case "download":
+        void download();
+        return "Downloading PDF";
+      case "undo":
+        undo();
+        return "Undo";
+      case "redo":
+        redo();
+        return "Redo";
+      case "toggle_proforma": {
+        const cur = Boolean(getValues("is_proforma"));
+        const next = action.value ?? !cur;
+        setValue("is_proforma", next, { shouldDirty: true });
+        if (next) setValue("template_id", "proforma-corporate", { shouldDirty: true });
+        else if (getValues("template_id") === "proforma-corporate") setValue("template_id", "default", { shouldDirty: true });
+        return next ? "Proforma on" : "Proforma off";
+      }
+    }
+  });
   /** Email: save first (marks a draft as sent), then hand the saved invoice over. */
   const prepareEmail = useCallback(async () => {
     if (!(await save("send"))) return null;
