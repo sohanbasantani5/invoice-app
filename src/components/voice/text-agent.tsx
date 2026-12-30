@@ -11,15 +11,10 @@ import { cursor } from "@/lib/voice/cursor-store";
 import { STOP_VOICE_EVENT } from "@/lib/voice/section-events";
 import { executeTextPlan } from "@/lib/voice/text-executor";
 import type { TextPlan } from "@/lib/voice/text-plan";
+import { GENERIC_STARTERS, type TextSuggestion } from "@/lib/voice/text-suggestions";
 import { readVoiceContext } from "@/lib/voice/voice-bus";
 
 const E_OUT = [0.22, 1, 0.36, 1] as const;
-
-const STARTER_CHIPS = [
-  "New invoice, 1 day, ₹5,000",
-  "2 projects, total ₹1 lakh, 15 days due",
-  "Proforma invoice, 3 videos at ₹10k each",
-] as const;
 
 type Progress = { current: number; total: number; label: string };
 
@@ -36,9 +31,24 @@ export function TextAgent() {
   const [progress, setProgress] = useState<Progress | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [chips, setChips] = useState<readonly TextSuggestion[]>(GENERIC_STARTERS);
+  const loadedChipsRef = useRef(false);
 
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!open || loadedChipsRef.current) return;
+    loadedChipsRef.current = true;
+    fetch("/api/voice/text-suggestions")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { suggestions?: TextSuggestion[] } | null) => {
+        if (data?.suggestions?.length) setChips(data.suggestions.slice(0, 3));
+      })
+      .catch(() => {
+        // Keep generic starter chips silently on network failure.
+      });
+  }, [open]);
 
   const stopVoice = () => {
     document.dispatchEvent(new Event(STOP_VOICE_EVENT));
@@ -198,24 +208,25 @@ export function TextAgent() {
               }}
               disabled={busy}
               placeholder="Describe what to build… e.g. Create a new invoice for your client, 2 projects, total ₹1 lakh, 15 days due"
-              className="w-full resize-none rounded-xl border border-emerald-400/20 bg-black/20 px-3 py-2 text-xs leading-relaxed text-[#f1f8f3] placeholder:text-emerald-100/40 focus:border-emerald-400/50 focus:outline-none disabled:opacity-60"
+              className="w-full resize-none rounded-xl border border-emerald-400/20 bg-black/20 px-3 py-2 text-xs leading-relaxed text-emerald-50 caret-emerald-300 selection:bg-emerald-500/40 selection:text-white placeholder:text-emerald-100/40 focus:border-emerald-400/50 focus:outline-none disabled:opacity-60"
             />
 
             {!busy && (
               <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Starter prompts">
-                {STARTER_CHIPS.map((chip) => (
+                {chips.map((chip) => (
                   <button
-                    key={chip}
+                    key={chip.label}
                     type="button"
                     onClick={() => {
-                      setPrompt(chip);
+                      setPrompt(chip.prompt);
                       setError(null);
                       setStatus(null);
                       requestAnimationFrame(() => inputRef.current?.focus());
                     }}
-                    className="rounded-full border border-emerald-400/20 bg-white/5 px-2 py-0.5 text-[10px] leading-snug text-emerald-100/75 transition hover:border-emerald-400/40 hover:bg-emerald-400/10 hover:text-emerald-50"
+                    title={chip.prompt}
+                    className="max-w-full truncate rounded-full border border-emerald-400/20 bg-white/5 px-2 py-0.5 text-[10px] leading-snug text-emerald-100/75 transition hover:border-emerald-400/40 hover:bg-emerald-400/10 hover:text-emerald-50"
                   >
-                    {chip}
+                    {chip.label}
                   </button>
                 ))}
               </div>
