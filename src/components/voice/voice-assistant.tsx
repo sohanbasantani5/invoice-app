@@ -11,6 +11,7 @@ import { createSpeaker } from "@/lib/voice/speak";
 import { createSpeechProvider } from "@/lib/voice/fallback-provider";
 import { UNSUPPORTED_MESSAGE, type SpeechProvider, type VoiceLanguage } from "@/lib/voice/speech-provider";
 import { readVoiceContext } from "@/lib/voice/voice-bus";
+import { STOP_VOICE_EVENT } from "@/lib/voice/section-events";
 import { scrollPage } from "@/lib/voice/scroll";
 import { getSidebarCollapsed, setSidebarCollapsed } from "@/components/shell/sidebar-state";
 
@@ -155,7 +156,14 @@ export function VoiceAssistant() {
         setWaiting(false);
       }
     });
+    const onExternalStop = () => {
+      speakerRef.current?.cancel();
+      selfPaused.current = false;
+      p.stop();
+    };
+    document.addEventListener(STOP_VOICE_EVENT, onExternalStop);
     return () => {
+      document.removeEventListener(STOP_VOICE_EVENT, onExternalStop);
       speakerRef.current?.cancel();
       p.stop();
     };

@@ -6,12 +6,14 @@ import * as m from "motion/react-m";
 import { cursor } from "@/lib/voice/cursor-store";
 
 const GLIDE = { duration: 0.52, ease: [0.22, 1, 0.36, 1] } as const;
+const GLIDE_FAST = { duration: 0.24, ease: [0.22, 1, 0.36, 1] } as const;
 const MAX_SHOWN = 8;
 
-/** Shows where the voice agent is acting. Never takes pointer events. */
+/** Shows where the voice or text agent is acting. Never takes pointer events. */
 export function AgentCursor() {
   const s = useSyncExternalStore(cursor.subscribe, cursor.get, cursor.server);
   const reduce = useReducedMotion();
+  const glide = s.fast ? GLIDE_FAST : GLIDE;
   const vw = typeof window === "undefined" ? 1024 : window.innerWidth;
   const vh = typeof window === "undefined" ? 768 : window.innerHeight;
   // Keep the status card on screen near the right and bottom edges.
@@ -39,7 +41,7 @@ export function AgentCursor() {
             initial={{ x: vw / 2, y: 20, opacity: 0, scale: 0.8 }}
             animate={{ x: s.x, y: s.y, opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.85 }}
-            transition={reduce ? { duration: 0 } : { x: GLIDE, y: GLIDE, default: { duration: 0.3 } }}
+            transition={reduce ? { duration: 0 } : { x: glide, y: glide, default: { duration: s.fast ? 0.16 : 0.3 } }}
           >
             {!reduce && s.tap > 0 && (
               <m.span
@@ -64,7 +66,7 @@ export function AgentCursor() {
             <div
               className={`absolute w-max max-w-[240px] rounded-xl border border-emerald-400/25 bg-[#0d2e1e]/95 px-2.5 py-1.5 text-[#f1f8f3] shadow-xl ${flipX ? "right-0" : "left-4"} ${flipY ? "bottom-3" : "top-5"}`}
             >
-              <p className="text-[9px] font-medium tracking-[0.14em] text-emerald-200/60 uppercase">Voice</p>
+              <p className="text-[9px] font-medium tracking-[0.14em] text-emerald-200/60 uppercase">{s.label || "Voice"}</p>
               <p className="flex items-center gap-1.5 text-xs">
                 {s.waiting && <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-emerald-400" />}
                 {s.message}

@@ -22,7 +22,7 @@ export function jsonText(reply: string | undefined): string {
 }
 
 /** `params` override the defaults; `response_format: undefined` drops it for hosts that may reject it. */
-function openAiAttempt(provider: ProviderId, url: string, key: string, model: string, params: Record<string, unknown>): Attempt {
+function openAiAttempt(provider: ProviderId, url: string, key: string, model: string, params: Record<string, unknown>, systemPrompt: string): Attempt {
   return {
     provider,
     model,
@@ -37,7 +37,7 @@ function openAiAttempt(provider: ProviderId, url: string, key: string, model: st
           response_format: { type: "json_object" },
           ...params,
           messages: [
-            { role: "system", content: SYSTEM_PROMPT },
+            { role: "system", content: systemPrompt },
             { role: "user", content: user },
           ],
         }),
@@ -47,7 +47,7 @@ function openAiAttempt(provider: ProviderId, url: string, key: string, model: st
   };
 }
 
-function geminiAttempt(key: string, model: string): Attempt {
+function geminiAttempt(key: string, model: string, systemPrompt: string): Attempt {
   return {
     provider: "gemini",
     model,
@@ -56,7 +56,7 @@ function geminiAttempt(key: string, model: string): Attempt {
         method: "POST",
         headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: "user", parts: [{ text: user }] }],
           // Thinking models spend output tokens before answering, so leave room.
           generationConfig: { temperature: 0, maxOutputTokens: 1024, responseMimeType: "application/json" },
@@ -70,11 +70,11 @@ function geminiAttempt(key: string, model: string): Attempt {
 const PLAIN = { max_tokens: 350, response_format: undefined };
 
 /** Every provider with a key, in the order they are tried. */
-export function configuredAttempts(env: Env = process.env): Attempt[] {
+export function configuredAttempts(env: Env = process.env, systemPrompt: string = SYSTEM_PROMPT): Attempt[] {
   const list: Attempt[] = [];
   /** One attempt per distinct model. */
   const add = (provider: ProviderId, url: string, key: string, models: string[], params: (model: string) => Record<string, unknown>) => {
-    for (const model of new Set(models)) list.push(openAiAttempt(provider, url, key, model, params(model)));
+    for (const model of new Set(models)) list.push(openAiAttempt(provider, url, key, model, params(model), systemPrompt));
   };
 
   const groq = clean(env.GROQ_API_KEY);
@@ -98,7 +98,7 @@ export function configuredAttempts(env: Env = process.env): Attempt[] {
   }
 
   const gemini = clean(env.GEMINI_API_KEY);
-  if (gemini) list.push(geminiAttempt(gemini, clean(env.GEMINI_MODEL) ?? "gemini-3.5-flash-lite"));
+  if (gemini) list.push(geminiAttempt(gemini, clean(env.GEMINI_MODEL) ?? "gemini-3.5-flash-lite", systemPrompt));
 
   // Only used when a key is added; not part of the measured order.
   const cerebras = clean(env.CEREBRAS_API_KEY);
