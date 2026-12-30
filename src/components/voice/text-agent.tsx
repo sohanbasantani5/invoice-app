@@ -197,7 +197,7 @@ export function TextAgent() {
                 }
               }}
               disabled={busy}
-              placeholder="Describe what to build… e.g. Create a new invoice for Pragya, 2 projects, total 1 lakh, 15 days due"
+              placeholder="Describe what to build… e.g. Create a new invoice for your client, 2 projects, total ₹1 lakh, 15 days due"
               className="w-full resize-none rounded-xl border border-emerald-400/20 bg-black/20 px-3 py-2 text-xs leading-relaxed text-[#f1f8f3] placeholder:text-emerald-100/40 focus:border-emerald-400/50 focus:outline-none disabled:opacity-60"
             />
 
