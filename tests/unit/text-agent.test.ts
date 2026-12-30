@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { describeTextPlanRequest, parseTextPlanRequest, sanitizeTextPlan } from "@/lib/voice/text-plan";
 import { buildTextPlanSteps, resolveTemplateId } from "@/lib/voice/text-executor";
+import { buildTextSuggestions, GENERIC_STARTERS } from "@/lib/voice/text-suggestions";
 import { configuredAttempts } from "@/lib/voice/providers";
 
 describe("text-plan request & blueprint sanitizer", () => {
@@ -88,5 +89,65 @@ describe("text-plan request & blueprint sanitizer", () => {
     const attempts = configuredAttempts({ GROQ_API_KEY: "test-key" }, "CUSTOM_SYSTEM_PROMPT");
     expect(attempts.length).toBe(2);
     expect(attempts[0].provider).toBe("groq");
+  });
+});
+
+describe("buildTextSuggestions (3 / 2 / 1 / 0 client fallback)", () => {
+  it("returns 3 generic starters when user has 0 clients", () => {
+    expect(buildTextSuggestions([], [])).toEqual(GENERIC_STARTERS);
+  });
+
+  it("returns 1 real client chip + 2 generic starters when user has 1 client", () => {
+    const res = buildTextSuggestions(
+      [{ id: "c1", name: "Acme Media" }],
+      [{ id: "i1", client_id: "c1", issue_date: "2026-12-01", total_paise: 400000 }],
+      { i1: [{ name: "Podcast edit", rate_paise: 400000 }] },
+    );
+    expect(res).toHaveLength(3);
+    expect(res[0]).toEqual({
+      label: "Acme Media · Podcast edit · ₹4,000",
+      prompt: "Create a new invoice for Acme Media, Podcast edit, ₹4,000",
+    });
+    expect(res.slice(1)).toEqual(GENERIC_STARTERS.slice(0, 2));
+  });
+
+  it("returns 2 real client chips + 1 generic starter when user has 2 clients", () => {
+    const res = buildTextSuggestions(
+      [
+        { id: "c1", name: "Alpha Co" },
+        { id: "c2", name: "Beta Studio" },
+      ],
+      [
+        { id: "i1", client_id: "c1", issue_date: "2026-11-01", total_paise: 250000 },
+        { id: "i2", client_id: "c2", issue_date: "2026-12-01", total_paise: 450000 },
+        { id: "i3", client_id: "c2", issue_date: "2026-12-10", total_paise: 450000 },
+      ],
+    );
+    expect(res).toHaveLength(3);
+    // Beta Studio has 2 invoices vs Alpha Co's 1.
+    expect(res[0].label).toBe("Beta Studio · ₹4,500");
+    expect(res[1].label).toBe("Alpha Co · ₹2,500");
+    expect(res[2]).toEqual(GENERIC_STARTERS[0]);
+  });
+
+  it("returns top 3 clients sorted by invoice count then latest issue_date", () => {
+    const res = buildTextSuggestions(
+      [
+        { id: "c1", name: "One Old" },
+        { id: "c2", name: "One New" },
+        { id: "c3", name: "Three Inv" },
+        { id: "c4", name: "Two Inv" },
+      ],
+      [
+        { id: "i1", client_id: "c1", issue_date: "2026-01-01", total_paise: 100000 },
+        { id: "i2", client_id: "c2", issue_date: "2026-12-20", total_paise: 200000 },
+        { id: "i3", client_id: "c3", issue_date: "2026-05-01", total_paise: 300000 },
+        { id: "i4", client_id: "c3", issue_date: "2026-06-01", total_paise: 300000 },
+        { id: "i5", client_id: "c3", issue_date: "2026-07-01", total_paise: 300000 },
+        { id: "i6", client_id: "c4", issue_date: "2026-08-01", total_paise: 400000 },
+        { id: "i7", client_id: "c4", issue_date: "2026-09-01", total_paise: 400000 },
+      ],
+    );
+    expect(res.map((r) => r.label)).toEqual(["Three Inv · ₹3,000", "Two Inv · ₹4,000", "One New · ₹2,000"]);
   });
 });
