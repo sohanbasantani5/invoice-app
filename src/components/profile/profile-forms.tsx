@@ -78,11 +78,11 @@ function warn<T extends FieldValues>(
   return check(form.getValues(name as Path<T>) as string | null | undefined);
 }
 
-function Actions({ pending, actions, dirty }: { pending: boolean; actions: FormActions; dirty: boolean }) {
+function Actions({ pending, actions, dirty, voiceLabel }: { pending: boolean; actions: FormActions; dirty: boolean; voiceLabel: string }) {
   return (
     <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
       {actions.extra}
-      <Button type="submit" disabled={pending || (!actions.completeOnboarding && !actions.onSaved && !dirty)}>
+      <Button type="submit" data-voice-label={voiceLabel} disabled={pending || (!actions.completeOnboarding && !actions.onSaved && !dirty)}>
         {pending ? "Saving…" : (actions.submitLabel ?? "Save changes")}
       </Button>
     </div>
@@ -130,7 +130,7 @@ export function BusinessForm({ profile, ...actions }: { profile: Partial<Profile
           />
         </div>
       </div>
-      <Actions pending={pending} actions={actions} dirty={form.formState.isDirty} />
+      <Actions pending={pending} actions={actions} dirty={form.formState.isDirty} voiceLabel="Save business details" />
     </form>
   );
 }
@@ -195,7 +195,7 @@ export function AddressTaxForm({ profile, ...actions }: { profile: Partial<Profi
               )}
             >
               <span className="flex items-center gap-2 text-sm font-medium">
-                <input type="radio" value={o.value} className="accent-[var(--accent)]" {...r("gst_status")} />
+                <input type="radio" value={o.value} aria-label={`GST status: ${o.label}`} className="accent-[var(--accent)]" {...r("gst_status")} />
                 {o.label}
               </span>
               <span className="text-caption">{o.hint}</span>
@@ -222,7 +222,7 @@ export function AddressTaxForm({ profile, ...actions }: { profile: Partial<Profi
           <Input id="pan" className="font-mono uppercase" placeholder="ABCDE1234F" maxLength={10} {...r("pan")} />
         </Field>
       </div>
-      <Actions pending={pending} actions={actions} dirty={form.formState.isDirty} />
+      <Actions pending={pending} actions={actions} dirty={form.formState.isDirty} voiceLabel="Save address and tax" />
     </form>
   );
 }
@@ -264,7 +264,7 @@ export function PaymentsForm({ profile, ...actions }: { profile: Partial<Profile
           <Input id="signatory_designation" placeholder="DIRECTOR" {...r("signatory_designation")} />
         </Field>
       </div>
-      <Actions pending={pending} actions={actions} dirty={form.formState.isDirty} />
+      <Actions pending={pending} actions={actions} dirty={form.formState.isDirty} voiceLabel="Save payment details" />
     </form>
   );
 }
@@ -325,7 +325,7 @@ export function DefaultsForm({
                     accent === a.value ? "border-accent bg-accent-soft" : "border-border hover:bg-surface-2",
                   )}
                 >
-                  <input type="radio" value={a.value} className="sr-only" {...r("template_accent")} />
+                  <input type="radio" value={a.value} aria-label={`Accent colour: ${a.label}`} className="sr-only" {...r("template_accent")} />
                   <span className="size-3.5 rounded-full" style={{ background: a.hex }} aria-hidden />
                   {a.label}
                 </label>
@@ -334,7 +334,7 @@ export function DefaultsForm({
           </fieldset>
         </>
       )}
-      <Actions pending={pending} actions={actions} dirty={form.formState.isDirty} />
+      <Actions pending={pending} actions={actions} dirty={form.formState.isDirty} voiceLabel="Save invoice defaults" />
     </form>
   );
 }
@@ -383,10 +383,11 @@ export function EmailTemplateForm({ profile, ...actions }: { profile: Partial<Pr
         </dl>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Actions pending={pending} actions={actions} dirty={form.formState.isDirty} />
+        <Actions pending={pending} actions={actions} dirty={form.formState.isDirty} voiceLabel="Save email template" />
         <button
           type="button"
           className="text-sm text-ink-3 hover:text-ink hover:underline"
+          data-voice-label="Reset email template to default"
           onClick={() => {
             form.setValue("email_subject_template", DEFAULT_SUBJECT, { shouldDirty: true });
             form.setValue("email_body_template", DEFAULT_BODY, { shouldDirty: true });

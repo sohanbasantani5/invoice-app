@@ -96,6 +96,7 @@ export function SignatureField({
             onClick={pick}
             className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-border-strong bg-surface text-ink-3 hover:border-accent hover:text-accent"
             aria-label="Upload signature"
+            data-voice-upload="signature"
           >
             {cleanedPreview || url ? (
               // eslint-disable-next-line @next/next/no-img-element -- signed URL/blob preview from private storage
@@ -111,6 +112,7 @@ export function SignatureField({
               <input
                 type="checkbox"
                 className="accent-[var(--accent)]"
+                data-voice-label="Remove white background (checkbox)"
                 checked={cleanup}
                 onChange={(e) => setCleanup(e.target.checked)}
               />
@@ -123,7 +125,7 @@ export function SignatureField({
               {pending ? "Saving…" : "Choose image"}
             </Button>
             {url && (
-              <Button type="button" variant="ghost" size="icon-sm" onClick={remove} disabled={pending} aria-label="Remove signature">
+              <Button type="button" variant="ghost" size="icon-sm" onClick={remove} disabled={pending} aria-label="Remove signature" data-voice-label="Remove signature">
                 <Trash2 aria-hidden />
               </Button>
             )}
@@ -131,6 +133,7 @@ export function SignatureField({
           <input
             ref={input}
             type="file"
+            data-voice-upload-input="signature"
             accept={SIGNATURE_TYPES.join(",")}
             className="sr-only"
             aria-label="Upload signature"

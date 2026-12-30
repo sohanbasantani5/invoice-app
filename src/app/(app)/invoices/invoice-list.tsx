@@ -248,7 +248,7 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
                 const state = tdsState(inv.tdsPaise, inv.status);
                 const overdue = effectiveStatus(inv.status, inv.dueDate) === "overdue";
                 return (
-                  <m.tr key={inv.id} {...firstLoad(i)} data-voice-row={inv.number} whileHover={{ x: 2 }} className={`border-t border-border hover:bg-surface-2/60 ${selected.has(inv.id) ? "bg-accent-soft/50" : ""}`}>
+                  <m.tr key={inv.id} {...firstLoad(i)} data-voice-row={inv.number} data-voice-client={inv.client} whileHover={{ x: 2 }} className={`border-t border-border hover:bg-surface-2/60 ${selected.has(inv.id) ? "bg-accent-soft/50" : ""}`}>
                     <td className="w-10 py-3 pl-4" data-voice-skip>{checkbox(inv)}</td>
                     <td className="px-3 py-3 font-mono text-[0.8125rem] whitespace-nowrap">
                       <Link href={openHref(inv)} data-voice-row-action="open" data-voice-label={`${i === 0 ? "Latest invoice, " : ""}row ${i + 1}: open ${inv.number}, ${inv.client}`} className="hover:text-accent hover:underline">
@@ -324,7 +324,7 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
           const state = tdsState(inv.tdsPaise, inv.status);
           const overdue = effectiveStatus(inv.status, inv.dueDate) === "overdue";
           return (
-            <m.li key={inv.id} {...firstLoad(i)} data-voice-row={inv.number} className="lift rounded-xl border border-border bg-surface p-3">
+            <m.li key={inv.id} {...firstLoad(i)} data-voice-row={inv.number} data-voice-client={inv.client} className="lift rounded-xl border border-border bg-surface p-3">
               <div className="flex items-start gap-2">
                 <div className="pt-1">{checkbox(inv)}</div>
                 <Link href={openHref(inv)} data-voice-row-action="open" className="min-w-0 flex-1">

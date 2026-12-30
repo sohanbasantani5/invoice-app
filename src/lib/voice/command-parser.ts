@@ -12,7 +12,7 @@ export type VoiceAction =
   /** `index` is 0-based; -1 means the last line. */
   | { type: "delete_item"; index: number }
   | { type: "select_calendar_date"; day: number }
-  | { type: "set_client"; name: string }
+  | { type: "set_client"; name: string; /** Type this name as it is; do not look for a saved client. */ custom?: boolean }
   | { type: "save" }
   | { type: "download" }
   | { type: "undo" }
@@ -357,7 +357,7 @@ function parseShellCommand(core: string[]): VoiceAction | null {
     if (has("expand", "open", "kholo", "show", "bada", "maximize")) return { type: "sidebar", collapsed: false };
     return { type: "sidebar", collapsed: null };
   }
-  if (has("dark", "light", "toggle", "switch") && has("mode", "theme")) {
+  if ((has("dark", "light") && has("mode")) || (has("toggle", "switch", "change") && has("theme"))) {
     return { type: "theme", mode: has("dark") ? "dark" : has("light") ? "light" : "toggle" };
   }
   if (rest.length === 1 && rest[0] === "theme") return { type: "theme", mode: "toggle" };

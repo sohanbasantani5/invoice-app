@@ -1,7 +1,13 @@
 /** Decides what one utterance does: waiting-mode pick, instant local command, or the intent brain. */
 import { parseCommand, type ShellVoiceAction, type VoiceAction } from "./command-parser";
 import { cursor } from "./cursor-store";
+import { avatarName } from "@/lib/profile/avatar-looks";
+import { matchAvatar } from "./avatar-match";
+import { nameSimilarity } from "./editor-actions";
+import { scrollableLayer, scrollPage } from "./scroll";
+import { ordinalOf } from "./ordinals";
 import { cancelWaiting, executeDomAction, findSaveButton, openOptions, pickWaiting, pointAt, setNativeValue, type Waiting } from "./dom-executor";
+import { labelOf, topDialog } from "./screen-scanner";
 import { pickTargetLine } from "./editor-actions";
 import { isDomAction, isFastPath, type AgentAction } from "./intent";
 import { routeLocal, type LocalCommand } from "./local-router";
@@ -37,9 +43,28 @@ export type AgentHost = {
   thinking: () => void;
   /** Waiting for a choice started or ended (also when the user picks with the mouse). */
   waiting?: (on: boolean) => void;
+  /** Say a short sentence aloud (the microphone is paused meanwhile). Returns false when not possible. */
+  speak?: (text: string) => boolean | void;
 };
 
-export type Choice = { label: string; said: RegExp; run: () => Promise<string> | string };
+export type Choice = { label: string; said: RegExp | ((said: string) => boolean); run: () => Promise<string> | string };
+
+/** Dropdowns longer than this are too long to read out on the small card. */
+export const LONG_LIST = 8;
+const MORE_OPTIONS = /^(?:show )?(?:me )?(?:more|all)(?: the)?(?: options)?$/;
+const TOO_MANY = "There are too many options here. Please select one yourself, or say the name.";
+
+/** Wait (bounded, only while one command runs) for something to appear on screen. */
+async function waitFor<T>(find: () => T | null, ms: number): Promise<T | null> {
+  for (let t = 0; t <= ms; t += 100) {
+    const hit = find();
+    if (hit) return hit;
+    await sleep(100);
+  }
+  return null;
+}
+
+const optionCount = (w: Waiting) => (w.trigger.tagName === "SELECT" ? (w.trigger as HTMLSelectElement).options.length : openOptions().length);
 
 const DUE_CHOICES: [string, number, RegExp][] = [
   ["On receipt", 0, /receipt|^(first|1|1st|pehla)$/],
@@ -91,6 +116,9 @@ export class VoiceAgent {
   private unwatch: (() => void) | null = null;
   /** A two-to-four way question of our own (no dropdown behind it). */
   private choices: Choice[] | null = null;
+  /** Whether a dialog was open when the question was asked: opening or closing one makes it stale. */
+  private askedUnderDialog = false;
+  private lastScrollAt = 0;
 
   constructor(private readonly host: AgentHost) {}
 
@@ -113,12 +141,14 @@ export class VoiceAgent {
   private startWaiting(waiting: Waiting) {
     this.endWaiting();
     this.waiting = waiting;
+    this.askedUnderDialog = !!topDialog();
     this.watch(waiting.trigger.ownerDocument);
   }
 
   private ask(title: string, choices: Choice[]): string {
     this.endWaiting();
     this.choices = choices;
+    this.askedUnderDialog = !!topDialog();
     cursor.wait(title, choices.map((c) => c.label));
     this.watch(document);
     return title;
@@ -150,14 +180,33 @@ export class VoiceAgent {
     this.host.waiting?.(false);
   }
 
+  /** Quick preview and similar dialogs: Download, Edit and Close act on the dialog, never on the page behind it. */
+  private async dialogCommand(spoken: string): Promise<string | null> {
+    if (!topDialog()) return null;
+    const s = plain(spoken);
+    const press = async (match: RegExp, message: string) => {
+      const button = targets.dialogButton(match);
+      return button ? this.click(button, message) : null;
+    };
+    if (/^(download( the)?( pdf)?|download it)$/.test(s)) return press(/download pdf/i, "Downloading the PDF");
+    if (/^(edit|edit it|edit invoice|edit the invoice)$/.test(s)) return press(/edit invoice/i, "Opening the editor");
+    if (/^(close|close it|close this|close preview|cancel|band karo)$/.test(s)) return press(/^close/i, "Closing");
+    return null;
+  }
+
   async handle(spoken: string, depth = 0): Promise<string> {
+    // A dialog opening or closing makes any open question stale.
+    if ((this.waiting || this.choices) && !!topDialog() !== this.askedUnderDialog) this.reset();
+    const inDialog = await this.dialogCommand(spoken);
+    if (inDialog !== null) return inDialog;
+
     if (this.choices) {
       if (isCancel(spoken)) {
         this.reset();
         return "Closed";
       }
       const said = plain(spoken);
-      const choice = said.split(" ").length <= 5 && !/\bnew\b/.test(said) ? this.choices.find((c) => c.said.test(said)) : undefined;
+      const choice = said.split(" ").length <= 5 && !/\bnew\b/.test(said) ? this.choices.find((c) => (typeof c.said === "function" ? c.said(said) : c.said.test(said))) : undefined;
       if (choice) {
         this.endWaiting();
         cursor.hide();
@@ -174,6 +223,7 @@ export class VoiceAgent {
         return "Closed";
       }
       const waiting = this.waiting;
+      if (MORE_OPTIONS.test(plain(spoken))) return this.showMoreOptions(waiting);
       // Stop watching first: our own selection fires "change" too.
       this.unwatch?.();
       const picked = await pickWaiting(waiting, spoken);
@@ -214,6 +264,29 @@ export class VoiceAgent {
     return message || NOT_UNDERSTOOD;
   }
 
+  /** A long list does not fit on the small card: bring the real dropdown into view and say so. */
+  private async showMoreOptions(waiting: Waiting): Promise<string> {
+    const count = optionCount(waiting);
+    if (count <= LONG_LIST) return "That's the whole list. Say a name or its number";
+    const { trigger } = waiting;
+    const label = labelOf(trigger).toLowerCase();
+    const noun = /state|place of supply/.test(label) ? "state" : label || "option";
+    const message = `${count} options here — please pick one yourself, or say the ${noun} name`;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    trigger.scrollIntoView?.({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    await sleep(reduce ? 0 : 320);
+    trigger.focus();
+    // Chrome may refuse to open it after a voice turn; the focus ring and the message still point at it.
+    try {
+      (trigger as HTMLSelectElement).showPicker?.();
+    } catch {
+      /* needs a click or key press: the user can do that now */
+    }
+    cursor.moveTo(trigger.getBoundingClientRect(), message);
+    this.host.speak?.(TOO_MANY);
+    return message;
+  }
+
   private async click(el: HTMLElement, message: string) {
     await pointAt(el, message);
     el.click();
@@ -230,7 +303,82 @@ export class VoiceAgent {
   private async local(c: LocalCommand): Promise<string | null> {
     switch (c.kind) {
       case "actions":
+        // On the invoice list "download PDF" means the newest invoice's preview.
+        if (c.actions[0]?.type === "download" && window.location.pathname === "/invoices" && !topDialog()) return this.local({ kind: "rowDownload", position: 1, ref: null });
         return this.run(c.actions, null);
+      case "scrollMore": {
+        const open = scrollableLayer();
+        if (!open && Date.now() - this.lastScrollAt > 15000) return "More of what? Say “scroll down” to move the page";
+        scrollPage(c.dir, 400);
+        this.lastScrollAt = Date.now();
+        cursor.scroll(c.dir);
+        return c.dir === "down" ? "Scrolling down a bit more" : "Scrolling up a bit more";
+      }
+      case "clientName": {
+        const message = await this.run([{ type: "set_client", name: c.value, custom: true }], null);
+        // Leave the saved-client suggestions closed: the typed name is what was meant.
+        (targets.find("#buyer-name") as HTMLElement | null)?.blur();
+        return message;
+      }
+      case "clientPicker": {
+        const names = readVoiceContext().savedClients;
+        if (!names.length) return "You don't have saved clients yet. Say “write customer name” and then the name";
+        return this.ask(
+          "Which client?",
+          names.map((name, i) => ({
+            label: name,
+            said: (said: string) =>
+              ordinalOf(said) === i + 1 || said === String(i + 1) || (said.length >= 3 && name.toLowerCase().includes(said)) || nameSimilarity(said, name) >= 0.75,
+            run: () => this.run([{ type: "set_client", name }], null),
+          })),
+        );
+      }
+      case "avatar": {
+        const buttons = targets.findAll("[data-voice-avatar]");
+        if (!buttons.length) return c.bare ? null : "Open Settings, then Profile, to choose an avatar";
+        const m = matchAvatar(c.query);
+        if (m.kind === "one") return this.click(buttons[m.index] ?? buttons[0], `Choosing ${avatarName(m.index)}`);
+        if (m.kind === "many") {
+          return this.ask(
+            "Which avatar?",
+            m.indexes.map((index, n) => ({
+              label: avatarName(index),
+              said: (said: string) => ordinalOf(said) === n + 1 || said === String(n + 1) || matchAvatar(said).kind === "one" && (matchAvatar(said) as { index: number }).index === index,
+              run: () => this.click(buttons[index], `Choosing ${avatarName(index)}`),
+            })),
+          );
+        }
+        return c.bare ? null : "Which avatar? Say a number from 1 to 12, or a colour";
+      }
+      case "upload": {
+        const button = targets.find(`[data-voice-upload="${c.what}"]`);
+        if (!button) return null;
+        await pointAt(button, `Choosing your ${c.what} file`);
+        const input = targets.find(`input[type="file"][data-voice-upload-input="${c.what}"]`, document, () => true) as HTMLInputElement | null;
+        const active = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation?.isActive;
+        if (input && active) {
+          try {
+            if (input.showPicker) input.showPicker();
+            else input.click();
+            return `Choose your ${c.what} file`;
+          } catch {
+            /* the browser wants a real click */
+          }
+        }
+        // Browsers only open the file picker after a real click, so point at the button instead.
+        const message = `Click here to choose your ${c.what} file`;
+        cursor.hold(message);
+        return message;
+      }
+      case "rowDownload": {
+        const row = targets.findRow(c.position, c.ref);
+        const view = row && targets.rowButton(row, "view");
+        if (!row || !view) return null;
+        const number = row.getAttribute("data-voice-row") ?? "the invoice";
+        await this.click(view, `Opening ${number}`);
+        const button = await waitFor(() => targets.dialogButton(/download pdf/i), 8000);
+        return button ? this.click(button, `Downloading ${number}`) : "The preview didn't open. Try again";
+      }
       case "cancel":
       case "close": {
         const popover = targets.openPopover();
@@ -370,6 +518,7 @@ export class VoiceAgent {
     // Decide the row once, so the cursor and the edit agree.
     if ((a.type === "set_rate" || a.type === "set_quantity") && a.index === undefined && this.row() >= 0) a = { ...a, index: this.row() };
     if (a.type === "scroll") {
+      this.lastScrollAt = Date.now();
       const out = this.host.shell(a);
       cursor.scroll(a.to);
       return out;

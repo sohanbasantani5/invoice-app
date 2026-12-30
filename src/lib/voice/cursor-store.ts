@@ -66,6 +66,12 @@ export const cursor = {
     set({ visible: true, waiting: false, options: [], ring: null, message: `Scrolling ${down ? "down" : "up"}`, x, y: window.innerHeight * (down ? 0.65 : 0.35), tap: state.tap + 1 });
     timer = setTimeout(() => set({ visible: false }), 900);
   },
+  /** Keep the ring and a message on the target for a few seconds (e.g. "Click here to choose your file"). */
+  hold(message: string, ms = 6000) {
+    cancelTimer();
+    set({ visible: true, waiting: false, options: [], message });
+    timer = setTimeout(() => set({ visible: false, ring: null }), ms);
+  },
   hide() {
     cancelTimer();
     set({ visible: false, waiting: false, options: [], ring: null });

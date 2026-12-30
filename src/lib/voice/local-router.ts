@@ -1,6 +1,7 @@
 /** Common commands understood instantly in the browser, without spending an intent request. Pure. */
 import { parseCommand, type VoiceAction } from "./command-parser";
 import { ORDINAL_PATTERN, ordinalOf, plain } from "./ordinals";
+import { ALL_AVATAR_WORDS, matchAvatar } from "./avatar-match";
 import { matchTemplate } from "./template-tags";
 
 export type PanelId = "payment" | "tax" | "notes" | "ship" | "templates";
@@ -19,7 +20,13 @@ export type LocalCommand =
   | { kind: "more" }
   | { kind: "docTypes" }
   | { kind: "ambiguousInvoice" }
-  | { kind: "duration" };
+  | { kind: "duration" }
+  | { kind: "scrollMore"; dir: "up" | "down" }
+  | { kind: "clientName"; value: string }
+  | { kind: "clientPicker" }
+  | { kind: "avatar"; query: string; bare: boolean }
+  | { kind: "upload"; what: "logo" | "signature" }
+  | { kind: "rowDownload"; position: number | null; ref: string | null };
 
 const PANEL_WORDS: Record<PanelId, string[]> = {
   payment: ["bank", "upi", "signature"],
@@ -44,6 +51,35 @@ export function routeLocal(spoken: string): LocalCommand | null {
   const s = plain(spoken);
   if (!s) return null;
 
+  // "more" keeps scrolling; it never means a theme or anything else.
+  if (/^(more|a bit more|a little more|little bit more|bit more|little more|scroll more|keep scrolling|down more)$/.test(s)) return { kind: "scrollMore", dir: "down" };
+  if (/^(more up|up more|scroll up more|a bit more up)$/.test(s)) return { kind: "scrollMore", dir: "up" };
+
+  // Typing a name of your own, or picking a saved client.
+  const named = /^(?:write|type|put|enter|set|change|update)(?: the)? (?:client|customer|company|bill to)(?: name)?(?: to| as| is)? (.+)$/i.exec(spoken.trim().replace(/[.!?।]+$/, ""));
+  if (named && !/^(name|details|info|from .*)$/i.test(named[1].trim())) {
+    const words = named[1].replace(/\s+(please|karo|kar do)$/i, "").trim().split(/\s+/);
+    return { kind: "clientName", value: words.map((w) => (w === w.toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w)).join(" ") };
+  }
+  if (/^(?:select|choose|pick|change|show|open)(?: me)?(?: the| a| my| all)?(?: saved)? (?:clients?|customers?)(?: list)?$/.test(s) && !/^open clients?$/.test(s)) return { kind: "clientPicker" };
+
+  // Avatars (Settings > Profile): by position or colour.
+  const avatar = /^(?:select |pick |choose |use |set )?(?:the )?(.+?) avatar$/.exec(s) ?? /^(?:select |pick |choose |use |set )?(?:the )?avatar (.+)$/.exec(s);
+  if (avatar && matchAvatar(avatar[1]).kind !== "none") return { kind: "avatar", query: avatar[1], bare: false };
+  const bare = /^(?:select|pick|choose|use) the (.+)$/.exec(s);
+  if (bare && ALL_AVATAR_WORDS.includes(bare[1])) return { kind: "avatar", query: bare[1], bare: true };
+
+  // Logo and signature upload buttons.
+  const upload = /^(?:upload|change|replace|choose|add|select)(?: my| the| a| custom)* (logo|signature)(?: file| image)?$/.exec(s);
+  if (upload) return { kind: "upload", what: upload[1] as "logo" | "signature" };
+
+  // "download the latest invoice pdf" / "download pdf for INV/…" on the invoice list.
+  const dl = /^download(?: the)?(?: (latest|last|newest|top|first|recent|most recent|second|third))?(?: invoice)?(?: pdf)?(?: for (.+))?$/.exec(s);
+  if (dl && (dl[1] || dl[2])) {
+    const position = dl[1] ? (dl[1] === "last" ? -1 : /second/.test(dl[1]) ? 2 : /third/.test(dl[1]) ? 3 : 1) : null;
+    return { kind: "rowDownload", position, ref: dl[2] ?? null };
+  }
+
   // Singular "invoice" with nothing to say which one: the dashboard asks, other screens open the list.
   if (/^(open( the| an)? invoice|the invoice)$/.test(s)) return { kind: "ambiguousInvoice" };
 
@@ -53,7 +89,7 @@ export function routeLocal(spoken: string): LocalCommand | null {
   if (due) return action({ type: "set_due", days: due[1] ? 0 : Number(due[2]) });
 
   if (/^(save|save it|save this|save changes|save the changes|save karo|save kar do|सेव|सेव करो)$/.test(s)) return action({ type: "save" });
-  if (/^(undo|undo it|redo|download|download it|download pdf)$/.test(s)) {
+  if (/^(undo|undo it|redo|download|download it|download( the)? pdf)$/.test(s)) {
     return action({ type: s.startsWith("undo") ? "undo" : s === "redo" ? "redo" : "download" });
   }
   if (/^(cancel|never ?mind|leave it)$/.test(s)) return { kind: "cancel" };

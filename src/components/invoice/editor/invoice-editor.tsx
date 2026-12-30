@@ -482,6 +482,11 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
         return `Deleted item ${i + 1}`;
       }
       case "set_client": {
+        if (action.custom) {
+          setValue("buyer.name", action.name, { shouldDirty: true });
+          setValue("client_id", null, { shouldDirty: true });
+          return `Client name: ${action.name}`;
+        }
         const c = matchClient(clients, action.name);
         const b = c ? buyerFormFromClient(c) : { ...buyerFormFromClient(null), name: action.name };
         setValue("buyer", b, { shouldDirty: true });

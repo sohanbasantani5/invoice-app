@@ -25,7 +25,7 @@ export function AccountPanel({ email }: { email: string }) {
               {state.error}
             </p>
           )}
-          <Button type="submit" variant="secondary" disabled={pending} className="self-start">
+          <Button type="submit" variant="secondary" disabled={pending} className="self-start" data-voice-label="Change password (needs the new password typed first)">
             {pending ? "Saving…" : "Change password"}
           </Button>
         </form>

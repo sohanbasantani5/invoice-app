@@ -84,9 +84,20 @@ const RISKY: [RegExp, RegExp][] = [
 export const cleanValue = (v: string) =>
   v.replace(/^\s*(?:write |type )?(?:the )?(?:name of )?(?:the |a )?(?:girl|boy)\s+/i, "").replace(/^\s*(?:write|type)\s+/i, "").trim();
 
+const DATE_TALK = /\b(due date|issue date|duration|days?|on receipt|reference date|din|payment terms)\b/i;
+const CLIENT_TALK = /\b(client|customer|bill to|clear client|remove client)\b/i;
+const CLIENT_LABEL = /client|company name|bill to|customer|buyer/i;
+const THEME_TALK = /\b(dark|light|theme|night)\b|\bmode\b|डार्क|लाइट|थीम/i;
+
+/** A command about dates must not clear or edit the client unless the client was named. */
+export function blocksClient(transcript: string, label: string): boolean {
+  return DATE_TALK.test(transcript) && !CLIENT_TALK.test(transcript) && CLIENT_LABEL.test(label);
+}
+
 function sanitizeDom(a: Record<string, unknown>, request: IntentRequest): DomAction | null {
   const el = request.elements.find((e) => e.id === a.targetId);
   if (!el) return null; // unknown or stale id
+  if (blocksClient(request.transcript, el.label)) return null;
   const targetId = el.id;
   const statusText = str(a.statusText, 60) || undefined;
   switch (a.type) {
@@ -151,6 +162,7 @@ function sanitizeOne(raw: unknown, request: IntentRequest): AgentAction | null {
     }
     case "set_client": {
       const name = str(a.name, 100).trim();
+      if (DATE_TALK.test(request.transcript) && !CLIENT_TALK.test(request.transcript)) return null;
       return name ? { type: "set_client", name } : null;
     }
     case "set_field": {
@@ -169,6 +181,7 @@ function sanitizeOne(raw: unknown, request: IntentRequest): AgentAction | null {
       return ["up", "down", "top", "bottom"].includes(to) ? { type: "scroll", to: to as "up" } : null;
     }
     case "theme":
+      if (!THEME_TALK.test(request.transcript)) return null;
       return ["dark", "light", "toggle"].includes(a.mode as string) ? { type: "theme", mode: a.mode as "dark" } : null;
     case "sidebar":
       return { type: "sidebar", collapsed: typeof a.collapsed === "boolean" ? a.collapsed : null };

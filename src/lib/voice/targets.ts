@@ -2,9 +2,12 @@
 import type { VoiceAction } from "./command-parser";
 import type { PanelId } from "./local-router";
 import { plain } from "./ordinals";
-import { isVisible, labelOf } from "./screen-scanner";
+import { isVisible, labelOf, topDialog } from "./screen-scanner";
 
 type Visible = (el: HTMLElement) => boolean;
+
+export const findAll = (selector: string, root: Document = document, visible: Visible = isVisible): HTMLElement[] =>
+  [...root.querySelectorAll<HTMLElement>(selector)].filter((el) => visible(el));
 
 export const find = (selector: string, root: Document = document, visible: Visible = isVisible): HTMLElement | null =>
   [...root.querySelectorAll<HTMLElement>(selector)].find((el) => visible(el)) ?? null;
@@ -47,6 +50,18 @@ export function findSwitch(name: string | null, root: Document = document, visib
   return hits.length === 1 ? hits[0] : null;
 }
 
+/** An enabled button or link inside the top-most dialog whose label or text matches. */
+export function dialogButton(match: RegExp, root: Document = document, visible: Visible = isVisible): HTMLElement | null {
+  const dialog = topDialog(root, visible);
+  if (!dialog) return null;
+  return (
+    [...dialog.querySelectorAll<HTMLElement>("button, a[href]")].find((b) => {
+      const text = (b.getAttribute("aria-label") ?? b.textContent ?? "").trim();
+      return match.test(text) && !(b as HTMLButtonElement).disabled && visible(b);
+    }) ?? null
+  );
+}
+
 export type RowVerb = "view" | "open" | "edit" | "duplicate" | "more";
 
 /** A row of the invoice list by position (1 = newest, -1 = last) or invoice number. */
@@ -56,7 +71,10 @@ export function findRow(position: number | null, ref: string | null, root: Docum
   const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/0+(\d)/g, "$1");
   const q = squash(ref ?? "");
   const hits = rows.filter((r) => q && squash(r.getAttribute("data-voice-row") ?? "").endsWith(q));
-  return hits.length === 1 ? hits[0] : null;
+  if (hits.length === 1) return hits[0];
+  const said = plain(ref ?? "");
+  const byClient = said.length >= 3 ? rows.filter((r) => plain(r.getAttribute("data-voice-client") ?? "").includes(said)) : [];
+  return byClient.length === 1 ? byClient[0] : null;
 }
 
 export const rowButton = (row: HTMLElement, verb: RowVerb) =>

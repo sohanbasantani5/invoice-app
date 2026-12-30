@@ -30,6 +30,7 @@ export function BrandingUpload({
   onChange?: (path: string | null) => void;
 }) {
   void _userId;
+  const buttonName = /^upload/i.test(label) ? label : `Upload ${label.toLowerCase()}`;
   const input = useRef<HTMLInputElement>(null);
   const initial = isAvatarRef(path) ? null : path;
   const [current, setCurrent] = useState<string | null>(initial);
@@ -77,8 +78,10 @@ export function BrandingUpload({
       <button
         type="button"
         onClick={() => input.current?.click()}
+        data-voice-upload={kind}
+        data-voice-label={`${buttonName} (button that opens the file picker)`}
         className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-border-strong bg-surface-2 text-ink-3 hover:border-accent hover:text-accent"
-        aria-label={`Upload ${label.toLowerCase()}`}
+        aria-label={buttonName}
       >
         {current && url ? (
           // eslint-disable-next-line @next/next/no-img-element -- signed URL from private storage
@@ -94,7 +97,7 @@ export function BrandingUpload({
         <p className="text-caption">{hint}</p>
       </div>
       {current && (
-        <Button variant="ghost" size="icon-sm" onClick={remove} disabled={pending} aria-label={`Remove ${label.toLowerCase()}`}>
+        <Button variant="ghost" size="icon-sm" onClick={remove} disabled={pending} aria-label={`Remove ${label.toLowerCase()}`} data-voice-label={`Remove ${label.toLowerCase()}`}>
           <Trash2 aria-hidden />
         </Button>
       )}
@@ -103,7 +106,8 @@ export function BrandingUpload({
         type="file"
         accept={TYPES.join(",")}
         className="sr-only"
-        aria-label={`Upload ${label.toLowerCase()}`}
+        aria-label={buttonName}
+        data-voice-upload-input={kind}
         tabIndex={-1}
         onChange={(e) => onFile(e.target.files?.[0])}
       />

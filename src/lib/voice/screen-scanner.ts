@@ -101,9 +101,20 @@ function priority(el: HTMLElement, kind: ScanKind): number {
   return 5;
 }
 
+/** The top-most visible dialog (Quick preview, a modal form), or null. Later in the page means on top. */
+export function topDialog(root: Document = document, visible: (el: HTMLElement) => boolean = isVisible): HTMLElement | null {
+  const all = [...root.querySelectorAll<HTMLElement>('dialog[open], [role="dialog"]')].filter((el) => !el.closest("[data-voice-assistant],[data-agent-cursor]") && visible(el));
+  return all.at(-1) ?? null;
+}
+
 export function scanScreen(root: Document = document, visible: (el: HTMLElement) => boolean = isVisible): ScreenScan {
   const found: { el: HTMLElement; item: Omit<ScanItem, "id">; rank: number; order: number }[] = [];
-  const nodes = root.querySelectorAll<HTMLElement>(SELECTOR);
+  // While a dialog is open, the dimmed page behind it is not part of the screen. Menu items and options
+  // belong to the dialog too, even though their popups are rendered outside it.
+  const dialog = topDialog(root, visible);
+  const nodes = dialog
+    ? [...new Set([...dialog.querySelectorAll<HTMLElement>(SELECTOR), ...root.querySelectorAll<HTMLElement>('[role="option"],[role="menuitem"]')])]
+    : root.querySelectorAll<HTMLElement>(SELECTOR);
   for (let order = 0; order < nodes.length; order++) {
     const el = nodes[order];
     if (el.closest("[data-voice-assistant],[data-agent-cursor],[data-voice-skip]")) continue;

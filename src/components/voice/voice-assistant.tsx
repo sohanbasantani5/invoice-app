@@ -7,6 +7,7 @@ import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
 import type { ShellVoiceAction } from "@/lib/voice/command-parser";
 import { VoiceAgent } from "@/lib/voice/agent";
+import { createSpeaker } from "@/lib/voice/speak";
 import { createSpeechProvider } from "@/lib/voice/fallback-provider";
 import { UNSUPPORTED_MESSAGE, type SpeechProvider, type VoiceLanguage } from "@/lib/voice/speech-provider";
 import { readVoiceContext } from "@/lib/voice/voice-bus";
@@ -45,6 +46,10 @@ export function VoiceAssistant() {
     themeRef.current = { resolvedTheme, setTheme };
   });
   const providerRef = useRef<SpeechProvider | null>(null);
+  // The mic is paused by us while a spoken cue plays; that is not the user's Mute.
+  const selfPaused = useRef(false);
+  const userMuted = useRef(false);
+  const speakerRef = useRef<ReturnType<typeof createSpeaker> | null>(null);
   const [listening, setListening] = useState(false);
   const [muted, setMuted] = useState(false);
   const [lang, setLang] = useState<VoiceLanguage>("en-IN");
@@ -89,7 +94,7 @@ export function VoiceAssistant() {
   const agentRef = useRef<VoiceAgent | null>(null);
   const [waiting, setWaiting] = useState(false);
   useEffect(() => {
-    const agent = new VoiceAgent({ shell: run, push: (path) => router.push(path), thinking: () => setText("Thinking…"), waiting: setWaiting });
+    const agent = new VoiceAgent({ shell: run, push: (path) => router.push(path), thinking: () => setText("Thinking…"), waiting: setWaiting, speak: (t) => speakerRef.current?.speak(t) });
     agentRef.current = agent;
     const note = (e: Event) => agent.noteEdit(e.target);
     document.addEventListener("input", note, true);
@@ -124,20 +129,36 @@ export function VoiceAssistant() {
   useEffect(() => {
     const p = createSpeechProvider(() => readVoiceContext().savedClients);
     providerRef.current = p;
+    speakerRef.current = createSpeaker({
+      pause: () => {
+        if (userMuted.current || selfPaused.current) return;
+        selfPaused.current = true;
+        p.pause();
+      },
+      resume: () => {
+        if (!selfPaused.current) return;
+        selfPaused.current = false;
+        p.resume();
+      },
+    });
     p.onInterim((t) => setText(t));
     p.onFinal((t) => handleFinal(t));
     p.onError((m) => flash(setHint, hintTimer, m, 3000));
     p.onNotice((m) => flash(setHint, hintTimer, m, 3000));
     p.onStateChange((s) => {
       setListening(s !== "idle");
-      setMuted(s === "paused");
+      userMuted.current = s === "paused" && !selfPaused.current;
+      setMuted(userMuted.current);
       if (s !== "listening") setText("");
       if (s === "idle") {
         agentRef.current?.reset();
         setWaiting(false);
       }
     });
-    return () => p.stop();
+    return () => {
+      speakerRef.current?.cancel();
+      p.stop();
+    };
   }, [handleFinal, flash]);
 
   const begin = () => {
@@ -151,11 +172,21 @@ export function VoiceAssistant() {
     p.start();
   };
   const end = () => {
+    speakerRef.current?.cancel();
+    selfPaused.current = false;
     providerRef.current?.stop();
     setListening(false);
     setMuted(false);
   };
   const toggleMute = () => {
+    if (selfPaused.current) {
+      // Muting while the cue plays: stop talking and stay muted.
+      speakerRef.current?.cancel();
+      selfPaused.current = false;
+      userMuted.current = true;
+      setMuted(true);
+      return;
+    }
     const p = providerRef.current;
     if (!p) return;
     if (muted) p.resume();
