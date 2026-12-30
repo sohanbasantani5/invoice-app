@@ -450,6 +450,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
   }, []);
 
   useVoiceContext(() => ({
+    activeIndex: activeLine.current,
     savedClients: clients.map((c) => c.name),
     items: (getValues("lines") as LineFormValues[]).map((l, index) => ({ index, name: l.name ?? "", qty: l.quantity ?? "", rate: l.rate ?? "" })),
   }));
@@ -566,6 +567,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
       />
       <Menu
         triggerLabel="More actions"
+        voiceLabel="More actions, three-dot menu left of Download"
         triggerClassName={buttonVariants({ variant: "ghost", size: "icon" })}
         trigger={<MoreHorizontal aria-hidden />}
       >
@@ -646,7 +648,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
             </div>
             {/* Only mounted while open: a collapsed copy would still stretch the page under the sticky bar. */}
             {templatesOpen && (
-              <div className="rise-in mt-3 max-h-[55vh] overflow-y-auto" data-lenis-prevent>
+              <div className="rise-in mt-3 max-h-[55vh] overflow-y-auto" data-lenis-prevent data-voice-scroll>
                 <TemplateSelector />
               </div>
             )}
@@ -928,7 +930,18 @@ function TemplatePills({ open, onToggleAll }: { open: boolean; onToggleAll: () =
           {otherName}
         </span>
       )}
-      <button type="button" aria-expanded={open} className={pill(open)} onClick={onToggleAll}>
+      <button
+        type="button"
+        aria-expanded={open}
+        className={pill(open)}
+        data-voice-kind="section_panel"
+        data-voice-panel="templates"
+        data-voice-label="All templates"
+        onClick={(e) => {
+          e.currentTarget.dataset.openedAt = String(Date.now());
+          onToggleAll();
+        }}
+      >
         <LayoutTemplate className="size-3.5 stroke-[1.75]" aria-hidden /> All templates
       </button>
       <span aria-hidden className="mx-1 h-5 w-px bg-border" />

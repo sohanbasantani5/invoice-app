@@ -27,7 +27,7 @@ export function emitVoiceAction(action: EditorVoiceAction): VoiceActionResult | 
 }
 
 /** What the open page can tell the intent brain (saved clients, current line items). */
-export type VoiceContext = { savedClients: string[]; items: IntentItem[] };
+export type VoiceContext = { savedClients: string[]; items: IntentItem[]; activeIndex?: number };
 let contextProvider: (() => VoiceContext) | null = null;
 
 export function provideVoiceContext(provider: () => VoiceContext): () => void {

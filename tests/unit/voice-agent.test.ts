@@ -36,7 +36,7 @@ describe("screen scanner", () => {
   const scan = scanScreen(doc, (el) => !el.closest("[aria-hidden]"));
   const by = (label: string) => scan.items.find((i) => i.label === label);
   it("labels and classifies controls", () => {
-    expect(by("Show email on invoice")).toMatchObject({ kind: "switch", checked: false });
+    expect(by("Show email on invoice")).toMatchObject({ kind: "toggle_switch", checked: false });
     expect(by("Email")).toMatchObject({ kind: "input", value: "(filled)" });
     expect(by("Contact person")).toMatchObject({ kind: "input", value: "Priya" });
     expect(by("Rate (₹)")?.kind).toBe("input");
@@ -54,7 +54,7 @@ describe("screen scanner", () => {
 
 describe("universal action validator", () => {
   const elements = [
-    { id: "e1", kind: "switch", label: "Show email on invoice" },
+    { id: "e1", kind: "toggle_switch", label: "Show email on invoice" },
     { id: "e2", kind: "input", label: "Email" },
     { id: "e3", kind: "select", label: "Document type" },
     { id: "e4", kind: "button", label: "Sign out" },

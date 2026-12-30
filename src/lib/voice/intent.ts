@@ -30,7 +30,7 @@ export function isFastPath(transcript: string): boolean {
 }
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : typeof v === "number" ? String(v) : "");
 
-const KINDS = new Set<ScanKind>(["input", "textarea", "select", "switch", "checkbox", "button", "link", "tab", "combobox", "option", "day"]);
+const KINDS = new Set<ScanKind>(["input", "textarea", "select", "toggle_switch", "section_panel", "template", "checkbox", "button", "link", "tab", "combobox", "option", "day"]);
 
 function parseElement(raw: unknown): ScanItem | null {
   const e = (raw ?? {}) as Record<string, unknown>;
@@ -99,7 +99,7 @@ function sanitizeDom(a: Record<string, unknown>, request: IntentRequest): DomAct
       return { type: "fill", targetId, value: cleanValue(a.value).slice(0, 500), statusText };
     }
     case "toggle":
-      if (el.kind !== "switch" && el.kind !== "checkbox") return null;
+      if (el.kind !== "toggle_switch" && el.kind !== "checkbox") return null;
       return { type: "toggle", targetId, state: a.state === "on" || a.state === "off" ? a.state : "flip", statusText };
     default: {
       const optionText = str(a.optionText, 80).trim();

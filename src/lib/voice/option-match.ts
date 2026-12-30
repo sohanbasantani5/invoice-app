@@ -1,5 +1,6 @@
 /** Fuzzy choice of a dropdown option from what was said, including common mishearings. */
 import { nameSimilarity } from "./editor-actions";
+import { ordinalOf } from "./ordinals";
 
 const ALIASES: Record<string, string> = {
   "mother store": "maharashtra",
@@ -17,6 +18,8 @@ export const isCancel = (spoken: string) => CANCEL.test(spoken.trim().replace(/[
 export function matchOption(spoken: string, options: string[]): number {
   let q = spoken.toLowerCase().replace(/[.!?।,]+/g, " ").replace(POLITE, " ").replace(/\s+/g, " ").trim();
   if (!q) return -1;
+  const n = ordinalOf(q.replace(/\b(one|number)\b/g, " ").trim()) ?? (/^(number )?\d{1,2}$/.test(q) ? Number(q.replace("number ", "")) : null);
+  if (n !== null) return n === -1 ? options.length - 1 : n <= options.length ? n - 1 : -1;
   q = ALIASES[q] ?? q;
   const scored = options.map((o, i) => ({ i, s: nameSimilarity(q, o), exact: o.trim().toLowerCase() === q }));
   const exact = scored.find((x) => x.exact);

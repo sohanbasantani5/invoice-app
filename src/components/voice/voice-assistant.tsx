@@ -89,9 +89,16 @@ export function VoiceAssistant() {
   const agentRef = useRef<VoiceAgent | null>(null);
   const [waiting, setWaiting] = useState(false);
   useEffect(() => {
-    const agent = new VoiceAgent({ shell: run, push: (path) => router.push(path), thinking: () => setText("Thinking…") });
+    const agent = new VoiceAgent({ shell: run, push: (path) => router.push(path), thinking: () => setText("Thinking…"), waiting: setWaiting });
     agentRef.current = agent;
-    return () => agent.reset();
+    const note = (e: Event) => agent.noteEdit(e.target);
+    document.addEventListener("input", note, true);
+    document.addEventListener("change", note, true);
+    return () => {
+      document.removeEventListener("input", note, true);
+      document.removeEventListener("change", note, true);
+      agent.reset();
+    };
   }, [run, router]);
 
   // Commands run one after another, in the order they were spoken, even when one waits for the network.
@@ -104,9 +111,8 @@ export function VoiceAssistant() {
           if (!agent) return;
           setText(spoken);
           const message = await agent.handle(spoken);
-          setWaiting(agent.isWaiting);
           setText("");
-          flash(setBadge, badgeTimer, message, 3500);
+          flash(setBadge, badgeTimer, message, 5500);
         })
         .catch(() => {
           agentRef.current?.reset();
@@ -161,10 +167,11 @@ export function VoiceAssistant() {
     providerRef.current?.setLanguage(next);
   };
 
-  const label = muted ? "Muted" : text || (waiting ? "Waiting — say an option" : badge) || "Listening…";
+  const label = muted ? "Muted" : text || (waiting ? "Which one?" : "Listening…");
 
   return (
-    <div className="pointer-events-none fixed top-0.5 left-1/2 z-50 -translate-x-1/2" data-voice-assistant>
+    <div data-voice-assistant>
+      <div className="pointer-events-none fixed top-0.5 left-1/2 z-50 -translate-x-1/2">
       <div
         className={cn(
           "pointer-events-auto flex items-center rounded-full border border-emerald-400/20 bg-[#0d2e1e]/95 px-4 py-1.5 text-[#f1f8f3] shadow-lg backdrop-blur transition-all duration-200 ease-out",
@@ -216,13 +223,13 @@ export function VoiceAssistant() {
             className="flex items-center gap-2"
           >
             <Mic aria-hidden className="size-3.5" />
-            {badge ? <span className="max-w-[70vw] truncate text-xs">{badge}</span> : null}
-          </button>
+                      </button>
         )}
       </div>
-      {hint ? (
-        <div role="status" className="pointer-events-none mt-1 rounded-md border border-emerald-400/20 bg-[#0d2e1e]/95 px-3 py-1 text-center text-xs text-[#f1f8f3] shadow-lg">
-          {hint}
+      </div>
+      {hint || badge ? (
+        <div role="status" className="pointer-events-none fixed z-50 bottom-20 left-1/2 w-max max-w-[min(30rem,92vw)] -translate-x-1/2 rounded-xl border border-emerald-400/20 bg-[#0d2e1e]/95 px-4 py-2 text-center text-xs text-[#f1f8f3] shadow-lg lg:bottom-6">
+          {hint ?? badge}
         </div>
       ) : null}
     </div>

@@ -3,7 +3,7 @@
  * fires (no observers, no render work) and never changes the DOM.
  */
 
-export type ScanKind = "input" | "textarea" | "select" | "switch" | "checkbox" | "button" | "link" | "tab" | "combobox" | "option" | "day";
+export type ScanKind = "input" | "textarea" | "select" | "toggle_switch" | "section_panel" | "template" | "checkbox" | "button" | "link" | "tab" | "combobox" | "option" | "day";
 
 export type ScanItem = {
   id: string;
@@ -25,7 +25,7 @@ const SELECTOR = [
 const SKIP_INPUT = new Set(["hidden", "password", "file"]);
 /** Values that stay in the browser: the brain only needs to know the field is filled. */
 const PRIVATE = /gstin|\bpan\b|account|ifsc|\bupi\b|e-?mail|phone|mobile/i;
-export const MAX_ITEMS = 120;
+export const MAX_ITEMS = 90;
 
 const clean = (s: string | null | undefined, max = 60) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
@@ -33,7 +33,9 @@ export function kindOf(el: Element): ScanKind {
   const role = el.getAttribute("role");
   const tag = el.tagName;
   const type = tag === "INPUT" ? (el as HTMLInputElement).type : "";
-  if (role === "switch") return "switch";
+  const forced = el.getAttribute("data-voice-kind") as ScanKind | null;
+  if (forced) return forced;
+  if (role === "switch") return "toggle_switch";
   if (role === "checkbox" || type === "checkbox" || type === "radio") return "checkbox";
   if (el.hasAttribute("data-date")) return "day";
   if (role === "option" || role === "menuitem") return "option";
@@ -104,7 +106,7 @@ export function scanScreen(root: Document = document, visible: (el: HTMLElement)
   const nodes = root.querySelectorAll<HTMLElement>(SELECTOR);
   for (let order = 0; order < nodes.length; order++) {
     const el = nodes[order];
-    if (el.closest("[data-voice-assistant],[data-agent-cursor]")) continue;
+    if (el.closest("[data-voice-assistant],[data-agent-cursor],[data-voice-skip]")) continue;
     if (el.tagName === "INPUT" && SKIP_INPUT.has((el as HTMLInputElement).type)) continue;
     if ((el as HTMLButtonElement).disabled || el.getAttribute("aria-disabled") === "true") continue;
     if (!visible(el)) continue;
@@ -112,7 +114,7 @@ export function scanScreen(root: Document = document, visible: (el: HTMLElement)
     const label = labelOf(el);
     if (!label) continue;
     const item: Omit<ScanItem, "id"> = { kind, label };
-    if (kind === "switch" || kind === "checkbox") {
+    if (kind === "toggle_switch" || kind === "checkbox") {
       item.checked = (el as HTMLInputElement).checked ?? el.getAttribute("aria-checked") === "true";
     } else if (kind === "select") {
       const s = el as HTMLSelectElement;

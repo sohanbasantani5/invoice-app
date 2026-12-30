@@ -147,6 +147,8 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
 
   const actions = (inv: ListInvoice) => (
     <Menu
+      rowAction="more"
+      voiceLabel={`More options (three dots) for ${inv.number}`}
       triggerLabel={`Actions for ${inv.number}`}
       triggerClassName={buttonVariants({ variant: "ghost", size: "icon-sm" })}
       trigger={<MoreHorizontal aria-hidden />}
@@ -241,15 +243,15 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
                 const state = tdsState(inv.tdsPaise, inv.status);
                 const overdue = effectiveStatus(inv.status, inv.dueDate) === "overdue";
                 return (
-                  <m.tr key={inv.id} {...firstLoad(i)} className={`border-t border-border hover:bg-surface-2/60 ${selected.has(inv.id) ? "bg-accent-soft/50" : ""}`}>
-                    <td className="w-10 py-3 pl-4">{checkbox(inv)}</td>
+                  <m.tr key={inv.id} {...firstLoad(i)} data-voice-row={inv.number} className={`border-t border-border hover:bg-surface-2/60 ${selected.has(inv.id) ? "bg-accent-soft/50" : ""}`}>
+                    <td className="w-10 py-3 pl-4" data-voice-skip>{checkbox(inv)}</td>
                     <td className="px-3 py-3 font-mono text-[0.8125rem] whitespace-nowrap">
-                      <Link href={openHref(inv)} className="hover:text-accent hover:underline">
+                      <Link href={openHref(inv)} data-voice-row-action="open" data-voice-label={`${i === 0 ? "Latest invoice, " : ""}row ${i + 1}: open ${inv.number}, ${inv.client}`} className="hover:text-accent hover:underline">
                         {inv.number}
                       </Link>
                     </td>
                     <td className="max-w-52 truncate px-3 py-3">
-                      <Link href={openHref(inv)} className="hover:text-accent">
+                      <Link href={openHref(inv)} data-voice-skip className="hover:text-accent">
                         {inv.client}
                       </Link>
                     </td>
@@ -289,12 +291,14 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
                           onClick={() => setPreviewing(inv)}
                           className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
                           aria-label="Preview invoice"
+                          data-voice-row-action="view"
+                          data-voice-label={`View (eye) ${inv.number}, row ${i + 1}`}
                           title="Preview invoice"
                         >
                           <Eye aria-hidden />
                         </button>
                         {inv.status !== "cancelled" && (
-                          <Link href={`/invoices/${inv.id}/edit`} className={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label={`Edit ${inv.number}`} title="Edit">
+                          <Link href={`/invoices/${inv.id}/edit`} className={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label={`Edit ${inv.number}`} data-voice-row-action="edit" data-voice-label={`Edit (pencil) ${inv.number}, row ${i + 1}`} title="Edit">
                             <Pencil aria-hidden />
                           </Link>
                         )}
@@ -315,10 +319,10 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
           const state = tdsState(inv.tdsPaise, inv.status);
           const overdue = effectiveStatus(inv.status, inv.dueDate) === "overdue";
           return (
-            <m.li key={inv.id} {...firstLoad(i)} className="rounded-xl border border-border bg-surface p-3">
+            <m.li key={inv.id} {...firstLoad(i)} data-voice-row={inv.number} className="rounded-xl border border-border bg-surface p-3">
               <div className="flex items-start gap-2">
                 <div className="pt-1">{checkbox(inv)}</div>
-                <Link href={openHref(inv)} className="min-w-0 flex-1">
+                <Link href={openHref(inv)} data-voice-row-action="open" className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate font-medium">{inv.client}</span>
                     <span className="tnum shrink-0 font-medium">{formatMoney(inv.totalPaise, inv.currency)}</span>

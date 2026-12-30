@@ -1,33 +1,42 @@
-/** Decides what one utterance does: waiting-mode pick, local shortcut, or the intent brain plus execution. */
-import { parseCommand, type ShellVoiceAction } from "./command-parser";
+/** Decides what one utterance does: waiting-mode pick, instant local command, or the intent brain. */
+import { parseCommand, type ShellVoiceAction, type VoiceAction } from "./command-parser";
 import { cursor } from "./cursor-store";
-import { cancelWaiting, executeDomAction, findSaveButton, pickWaiting, pointAt, type Waiting } from "./dom-executor";
+import { cancelWaiting, executeDomAction, findSaveButton, openOptions, pickWaiting, pointAt, setNativeValue, type Waiting } from "./dom-executor";
+import { pickTargetLine } from "./editor-actions";
 import { isDomAction, isFastPath, type AgentAction } from "./intent";
+import { routeLocal, type LocalCommand } from "./local-router";
 import { isCancel } from "./option-match";
 import { scanScreen, type ScreenScan } from "./screen-scanner";
+import * as targets from "./targets";
+import { TEMPLATE_TAGS, templateLabel } from "./template-tags";
 import { emitVoiceAction, readVoiceContext } from "./voice-bus";
 
-export const NOT_UNDERSTOOD = "Didn't catch that — try again";
+export const NOT_UNDERSTOOD = "Sorry, I didn't get that. Try saying it again";
+const BUSY = "I've hit my limit for now. Try again in a minute";
 
 /** Actions safe to take from the local parser when the brain is failing. */
 const HARMLESS = new Set(["navigate", "scroll", "theme", "sidebar", "save", "undo", "redo"]);
 
 type Brain = { kind: "ok"; actions: AgentAction[]; then?: string } | { kind: "local" } | { kind: "failed"; message?: string };
-const BUSY = "Voice limit reached — wait a minute and retry";
 
 export type AgentHost = {
   /** Shell actions (navigation, scroll, theme, sidebar); returns the badge text. */
   shell: (action: ShellVoiceAction) => string;
   push: (path: string) => void;
   thinking: () => void;
+  /** Waiting for a choice started or ended (also when the user picks with the mouse). */
+  waiting?: (on: boolean) => void;
 };
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function askBrain(transcript: string, scan: ScreenScan): Promise<Brain> {
   try {
+    const { savedClients, items } = readVoiceContext();
     const res = await fetch("/api/voice/intent", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ transcript, route: window.location.pathname + window.location.search, elements: scan.items, ...readVoiceContext() }),
+      body: JSON.stringify({ transcript, route: window.location.pathname + window.location.search, elements: scan.items, savedClients, items }),
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return { kind: "failed", message: res.status === 429 ? BUSY : undefined };
@@ -41,7 +50,6 @@ async function askBrain(transcript: string, scan: ScreenScan): Promise<Brain> {
 
 /** Resolve once the new route is rendered (bounded; runs only during a chained command). */
 async function routeReady(path: string) {
-  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   for (let i = 0; i < 60; i++) {
     const here = window.location.pathname + window.location.search;
     if (here === path && !document.querySelector('main [role="status"][aria-label="Loading"]')) break;
@@ -53,17 +61,52 @@ async function routeReady(path: string) {
 export class VoiceAgent {
   private waiting: Waiting | null = null;
   private edited: HTMLElement | null = null;
+  private unwatch: (() => void) | null = null;
 
   constructor(private readonly host: AgentHost) {}
 
+  /** Remember which form the user last typed in, so "save" means that one. */
+  noteEdit(target: EventTarget | null) {
+    const el = target as HTMLElement | null;
+    if (el?.closest?.("form")) this.edited = el;
+  }
+
   reset() {
     if (this.waiting) cancelWaiting(this.waiting);
-    this.waiting = null;
+    this.endWaiting();
     cursor.hide();
   }
 
   get isWaiting() {
     return !!this.waiting;
+  }
+
+  private startWaiting(waiting: Waiting) {
+    this.endWaiting();
+    this.waiting = waiting;
+    // Choosing with the mouse (or clicking elsewhere) must clear the card too.
+    const done = (e: Event) => {
+      // The mic buttons are not a choice.
+      if ((e.target as Element | null)?.closest?.("[data-voice-assistant]")) return;
+      this.endWaiting();
+      cursor.hide();
+    };
+    const doc = waiting.trigger.ownerDocument;
+    doc.addEventListener("change", done, true);
+    doc.addEventListener("pointerdown", done, true);
+    this.unwatch = () => {
+      doc.removeEventListener("change", done, true);
+      doc.removeEventListener("pointerdown", done, true);
+    };
+    this.host.waiting?.(true);
+  }
+
+  private endWaiting() {
+    this.unwatch?.();
+    this.unwatch = null;
+    if (!this.waiting) return;
+    this.waiting = null;
+    this.host.waiting?.(false);
   }
 
   async handle(spoken: string, depth = 0): Promise<string> {
@@ -72,17 +115,28 @@ export class VoiceAgent {
         this.reset();
         return "Closed";
       }
-      const picked = await pickWaiting(this.waiting, spoken);
+      const waiting = this.waiting;
+      // Stop watching first: our own selection fires "change" too.
+      this.unwatch?.();
+      const picked = await pickWaiting(waiting, spoken);
       if (picked) {
-        this.waiting = null;
+        this.endWaiting();
         this.edited = picked.edited ?? this.edited;
-        cursor.done();
-        return this.withSaveHint(picked.message);
+        cursor.done(picked.message);
+        return this.withHint(picked.message);
       }
-      if (!isFastPath(spoken)) return "Waiting — say an option, or “cancel”";
+      if (!routeLocal(spoken) && !isFastPath(spoken)) {
+        this.startWaiting(waiting);
+        return "Which one? Say its name or number";
+      }
       this.reset();
     }
 
+    const command = routeLocal(spoken);
+    if (command) {
+      const message = await this.local(command);
+      if (message !== null) return message;
+    }
     if (isFastPath(spoken)) return this.run(parseCommand(spoken), null);
 
     const scan = scanScreen();
@@ -102,8 +156,107 @@ export class VoiceAgent {
     return message || NOT_UNDERSTOOD;
   }
 
-  private withSaveHint(message: string) {
-    return window.location.pathname === "/settings" ? `${message} · say “save” to apply` : message;
+  private async click(el: HTMLElement, message: string) {
+    await pointAt(el, message);
+    el.click();
+    cursor.done(message);
+    return message;
+  }
+
+  private row(): number {
+    const { items, activeIndex = -1 } = readVoiceContext();
+    return pickTargetLine(items, activeIndex);
+  }
+
+  /** Returns null when this screen can't do it, so the intent brain gets a turn. */
+  private async local(c: LocalCommand): Promise<string | null> {
+    switch (c.kind) {
+      case "actions":
+        return this.run(c.actions, null);
+      case "cancel":
+      case "close": {
+        const popover = targets.openPopover();
+        if (popover) {
+          const on = popover.contains(document.activeElement) ? (document.activeElement as HTMLElement) : popover;
+          on.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+          cursor.hide();
+          return "Closed";
+        }
+        const panel = targets.lastOpenPanel();
+        if (panel) return this.click(panel, `Closing ${panel.getAttribute("data-voice-label") ?? "section"}`);
+        return "Nothing is open right now";
+      }
+      case "panel": {
+        const pill = targets.panelPill(c.panel);
+        if (!pill) return null;
+        const name = pill.getAttribute("data-voice-label") ?? "section";
+        if ((pill.getAttribute("aria-expanded") === "true") === c.open) {
+          await pointAt(pill, name);
+          cursor.done(`Already ${c.open ? "open" : "closed"}`);
+          return `${name} is already ${c.open ? "open" : "closed"}`;
+        }
+        return this.click(pill, `${c.open ? "Opening" : "Closing"} ${name}`);
+      }
+      case "switch": {
+        const el = targets.findSwitch(c.name);
+        if (!el) return null;
+        const out = await executeDomAction({ type: "toggle", targetId: "", state: c.on ? "on" : "off" }, el);
+        this.edited = el;
+        cursor.done(out.message);
+        return this.withHint(out.message);
+      }
+      case "addItem": {
+        const button = targets.find("[data-voice-add-item]");
+        return button ? this.click(button, "Adding a new item") : null;
+      }
+      case "title": {
+        const { items } = readVoiceContext();
+        const row = c.row === -1 ? items.length - 1 : c.row !== null ? c.row - 1 : this.row();
+        const input = targets.find(`#line-${row}-name`) as HTMLInputElement | null;
+        if (!input) return null;
+        await pointAt(input, `Naming item ${row + 1}`);
+        setNativeValue(input, c.value);
+        cursor.done(`Item ${row + 1}: ${c.value}`);
+        return `Item ${row + 1} is now “${c.value}”`;
+      }
+      case "row": {
+        const row = targets.findRow(c.position, c.ref);
+        const button = row && targets.rowButton(row, c.verb === "open" ? "open" : c.verb);
+        if (!row || !button) return null;
+        const number = row.getAttribute("data-voice-row") ?? "invoice";
+        if (c.verb !== "duplicate") return this.click(button, `${c.verb === "edit" ? "Editing" : "Opening"} ${number}`);
+        await this.click(button, `Opening the menu for ${number}`);
+        await sleep(200);
+        const item = openOptions().find((o) => /duplicate/i.test(o.textContent ?? ""));
+        return item ? this.click(item, `Copying ${number}`) : "Pick Duplicate from the menu";
+      }
+      case "more": {
+        const button = targets.find('[data-voice-label^="More actions"]');
+        return button ? this.click(button, "Opening more options") : null;
+      }
+      case "docTypes": {
+        const select = targets.find("#doc_type") as HTMLSelectElement | null;
+        if (!select) return null;
+        const out = await executeDomAction({ type: "click", targetId: "", waitForNext: true }, select);
+        if (out.waiting) this.startWaiting(out.waiting);
+        return out.message;
+      }
+      case "template":
+      case "ordinal": {
+        const open = c.kind === "ordinal" && c.noun !== "template" ? openOptions() : [];
+        const choice = c.kind === "ordinal" ? (c.n === -1 ? open.at(-1) : open[c.n - 1]) : undefined;
+        if (choice) return this.click(choice, `Choosing ${(choice.textContent ?? "").trim()}`);
+        const card = c.kind === "ordinal" && c.noun === "option" ? null : targets.find("[data-voice-template]", document, (el) => !el.closest("[inert]"));
+        if (c.kind === "template") return this.run([{ type: "set_template", id: c.id }], null);
+        const t = c.n === -1 ? TEMPLATE_TAGS.at(-1) : TEMPLATE_TAGS[c.n - 1];
+        if ((card || c.noun === "template") && t) return this.run([{ type: "set_template", id: t.id }], null);
+        return "There's no list to choose from right now";
+      }
+    }
+  }
+
+  private withHint(message: string) {
+    return window.location.pathname === "/settings" ? `${message}. Want me to save it? Just say “save”` : message;
   }
 
   private async run(actions: AgentAction[], scan: ScreenScan | null): Promise<string> {
@@ -116,33 +269,78 @@ export class VoiceAgent {
         const out = await executeDomAction(a, el);
         this.edited = out.edited ?? this.edited;
         if (out.waiting) {
-          this.waiting = out.waiting;
+          this.startWaiting(out.waiting);
           return out.message;
         }
-        parts.push(out.edited ? this.withSaveHint(out.message) : out.message);
-      } else if (a.type === "navigate" || a.type === "scroll" || a.type === "theme" || a.type === "sidebar" || a.type === "unknown") {
-        navigated ||= a.type === "navigate";
-        parts.push(a.type === "unknown" ? NOT_UNDERSTOOD : this.host.shell(a));
+        parts.push(out.edited ? this.withHint(out.message) : out.message);
       } else {
-        const result = emitVoiceAction(a);
-        if (result?.message) parts.push(result.message);
-        else if (a.type === "select_calendar_date") {
-          this.host.push(`/calendar?day=${a.day}`);
-          parts.push(`Calendar, day ${a.day}`);
-        } else if (a.type === "save") parts.push(await this.saveForm());
-        else parts.push("Open an invoice first");
+        navigated ||= a.type === "navigate";
+        parts.push(await this.perform(a));
       }
     }
     cursor.done();
     return parts.join(" · ");
   }
 
+  /** Show the cursor on what the action is about, then do it. */
+  private async perform(a: VoiceAction): Promise<string> {
+    if (a.type === "unknown") return NOT_UNDERSTOOD;
+    if (a.type === "save" && !targets.find("#line-0-qty")) return this.saveForm();
+    // Decide the row once, so the cursor and the edit agree.
+    if ((a.type === "set_rate" || a.type === "set_quantity") && a.index === undefined && this.row() >= 0) a = { ...a, index: this.row() };
+    if (a.type === "scroll") {
+      const out = this.host.shell(a);
+      cursor.scroll(a.to);
+      return out;
+    }
+    const target = targets.targetFor(a, this.row());
+    if (target) await pointAt(target, describe(a));
+    if (a.type === "navigate" || a.type === "theme" || a.type === "sidebar") return this.host.shell(a);
+    if (a.type === "set_template" && target?.hasAttribute("data-voice-template")) {
+      target.click();
+      return `Using ${templateLabel(a.id).split(" template")[0]}`;
+    }
+    const result = emitVoiceAction(a);
+    if (result?.message) return a.type === "save" ? "Saving. Want the PDF too? Just say “download”" : result.message;
+    if (a.type === "select_calendar_date") {
+      this.host.push(`/calendar?day=${a.day}`);
+      return `Showing day ${a.day}`;
+    }
+    return "Open an invoice first";
+  }
+
   private async saveForm(): Promise<string> {
     const button = findSaveButton(this.edited);
-    if (!button) return "Nothing to save here";
-    await pointAt(button, "Saving");
-    button.click();
+    if (!button) return "There's nothing new to save here";
+    await this.click(button, "Saving");
     this.edited = null;
-    return "Saving";
+    return "Saving your changes";
+  }
+}
+
+function describe(a: VoiceAction): string {
+  switch (a.type) {
+    case "set_rate":
+      return `Changing the price to ${a.rate}`;
+    case "set_quantity":
+      return `Changing quantity to ${a.quantity}`;
+    case "set_field":
+      return `Filling in ${a.field.replace("_", " ")}`;
+    case "set_due":
+      return "Setting the due date";
+    case "set_client":
+      return `Choosing ${a.name}`;
+    case "set_template":
+      return "Changing the design";
+    case "delete_item":
+      return "Removing the item";
+    case "navigate":
+      return "Taking you there";
+    case "download":
+      return "Getting your PDF";
+    case "save":
+      return "Saving";
+    default:
+      return "Working on it";
   }
 }

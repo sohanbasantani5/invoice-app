@@ -29,18 +29,29 @@ export function openOptions(root: Document = document, visible = isVisible): HTM
   return [...root.querySelectorAll<HTMLElement>('[role="option"],[role="menuitem"]')].filter((el) => visible(el));
 }
 
+/** Hidden inside a scrolling popup even though it is within the window. */
+export function clippedByParent(el: HTMLElement, r: { top: number; bottom: number }): boolean {
+  for (let p = el.parentElement; p && p !== el.ownerDocument.body; p = p.parentElement) {
+    if (p.scrollHeight <= p.clientHeight + 4) continue;
+    const box = p.getBoundingClientRect();
+    if (r.top < box.top || r.bottom > box.bottom) return true;
+  }
+  return false;
+}
+
 /** Bring the target on screen and glide the cursor to it. */
 export async function pointAt(el: HTMLElement, message: string) {
   const target = visualTarget(el);
   const r = target.getBoundingClientRect();
-  if (r.top < 60 || r.bottom > window.innerHeight - 20) {
+  if (r.top < 60 || r.bottom > window.innerHeight - 20 || clippedByParent(target, r)) {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     target.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
     await sleep(reduce ? 0 : 320);
   }
   cursor.moveTo(target.getBoundingClientRect(), message);
-  await sleep(300);
+  await sleep(520);
   cursor.tap();
+  await sleep(120);
 }
 
 function chooseNative(select: HTMLSelectElement, spoken: string): string | null {
@@ -52,8 +63,8 @@ function chooseNative(select: HTMLSelectElement, spoken: string): string | null 
 }
 
 function waitFor(trigger: HTMLElement, options: string[]): Outcome {
-  cursor.wait("Waiting… say an option", options);
-  return { message: "Waiting — say an option", waiting: { trigger, label: labelOf(trigger) || "Choice" } };
+  cursor.wait("Which one? Say its name or number", options);
+  return { message: "Which one? Say its name or number", waiting: { trigger, label: labelOf(trigger) || "Choice" } };
 }
 
 export async function executeDomAction(action: DomAction, el: HTMLElement): Promise<Outcome> {
@@ -133,8 +144,10 @@ export async function pickWaiting(waiting: Waiting, spoken: string, visible = is
 /** The Save button of the form last edited by voice, else the only Save button on the page. */
 export function findSaveButton(edited: HTMLElement | null, root: Document = document, visible = isVisible): HTMLButtonElement | null {
   const isSave = (b: HTMLButtonElement) => /^save/i.test(textOf(b)) && !b.disabled && visible(b);
+  // Save buttons are disabled until their form changes, so one enabled button is the answer.
+  const enabled = [...root.querySelectorAll<HTMLButtonElement>("main button")].filter(isSave);
+  if (enabled.length === 1) return enabled[0];
   const near = edited?.isConnected ? [...(edited.closest("form")?.querySelectorAll("button") ?? [])].find(isSave) : undefined;
   if (near) return near;
-  const all = [...root.querySelectorAll<HTMLButtonElement>("main button")].filter(isSave);
-  return all.length === 1 ? all[0] : null;
+  return null;
 }

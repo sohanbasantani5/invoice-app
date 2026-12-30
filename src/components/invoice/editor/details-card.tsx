@@ -219,7 +219,7 @@ export function DetailsCard({
         {show("ship") && (
           <>
         <div className="sm:col-span-2">
-          <Switch label="Different delivery address" description="Adds a “Ship to” block." {...r("ship_to_enabled")} />
+          <Switch data-voice-label="Different delivery address switch" label="Different delivery address" description="Adds a “Ship to” block." {...r("ship_to_enabled")} />
         </div>
         {ship && (
           <>

@@ -64,6 +64,7 @@ function Line({
           id={`line-${index}-name`}
           className="flex-1"
           ariaLabel={`Item ${index + 1}`}
+          voiceLabel={`Item ${index + 1} title (item name, line heading)`}
           value={name ?? ""}
           onChange={(v) => setValue(`${p}.name`, v, { shouldDirty: true })}
           options={options}
@@ -76,10 +77,10 @@ function Line({
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_1fr_1.3fr_1.6fr]">
         <Field label="Qty" htmlFor={`line-${index}-qty`}>
-          <Input id={`line-${index}-qty`} inputMode="decimal" className="tnum" placeholder="1" {...r(`${p}.quantity`)} onKeyDown={enterAdds} />
+          <Input id={`line-${index}-qty`} data-voice-label={`Item ${index + 1} quantity`} inputMode="decimal" className="tnum" placeholder="1" {...r(`${p}.quantity`)} onKeyDown={enterAdds} />
         </Field>
         <Field label="Unit" htmlFor={`line-${index}-unit`}>
-          <Select id={`line-${index}-unit`} {...r(`${p}.unit`)}>
+          <Select id={`line-${index}-unit`} data-voice-label={`Item ${index + 1} unit (project, hours, days)`} {...r(`${p}.unit`)}>
             {UNITS.map((u) => (
               <option key={u} value={u}>
                 {u}
@@ -88,10 +89,10 @@ function Line({
           </Select>
         </Field>
         <Field label="Rate (₹)" htmlFor={`line-${index}-rate`}>
-          <Input id={`line-${index}-rate`} inputMode="decimal" className="tnum" placeholder="4,000" {...r(`${p}.rate`)} onKeyDown={enterAdds} />
+          <Input id={`line-${index}-rate`} data-voice-label={`Item ${index + 1} price rate`} inputMode="decimal" className="tnum" placeholder="4,000" {...r(`${p}.rate`)} onKeyDown={enterAdds} />
         </Field>
         <Field label="GST" htmlFor={`line-${index}-gst`}>
-          <Select id={`line-${index}-gst`} disabled={!canTax} {...r(`${p}.gst_rate`, { valueAsNumber: true })}>
+          <Select id={`line-${index}-gst`} data-voice-label={`Item ${index + 1} GST`} disabled={!canTax} {...r(`${p}.gst_rate`, { valueAsNumber: true })}>
             {GST_RATES.map((g) => (
               <option key={g} value={g}>
                 {gstRateLabel(g, intra)}
@@ -115,13 +116,13 @@ function Line({
         </summary>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
           <Field label="Description" htmlFor={`line-${index}-desc`}>
-            <Input id={`line-${index}-desc`} placeholder="Episode 12 – 45 min, colour + sound" {...r(`${p}.description`)} />
+            <Input id={`line-${index}-desc`} data-voice-label={`Item ${index + 1} description`} placeholder="Episode 12 – 45 min, colour + sound" {...r(`${p}.description`)} />
           </Field>
           <Field label="SAC / HSN" htmlFor={`line-${index}-sac`} badge={canTax ? "gst" : undefined}>
             <Input id={`line-${index}-sac`} list="sac-presets" className="font-mono" placeholder="999613" maxLength={10} {...r(`${p}.sac_hsn`)} />
           </Field>
           <Field label="Discount (₹)" htmlFor={`line-${index}-disc`}>
-            <Input id={`line-${index}-disc`} inputMode="decimal" className="tnum" placeholder="0" {...r(`${p}.discount`)} onKeyDown={enterAdds} />
+            <Input id={`line-${index}-disc`} data-voice-label={`Item ${index + 1} discount`} inputMode="decimal" className="tnum" placeholder="0" {...r(`${p}.discount`)} onKeyDown={enterAdds} />
           </Field>
         </div>
       </details>
@@ -254,6 +255,8 @@ export function ItemsTable({ items, canTax, calc, defaultGst }: { items: ItemRow
       <button
         type="button"
         onClick={add}
+        data-voice-add-item
+        data-voice-label="Add item"
         className={cn(controlCls, "mt-3 flex items-center justify-center gap-2 border-dashed text-sm text-ink-2 hover:border-accent hover:text-accent")}
       >
         <Plus className="size-4 stroke-[1.5]" aria-hidden /> Add item

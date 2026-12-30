@@ -5,7 +5,7 @@ import { AnimatePresence, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import { cursor } from "@/lib/voice/cursor-store";
 
-const SPRING = { type: "spring", stiffness: 260, damping: 28, mass: 0.6 } as const;
+const GLIDE = { duration: 0.52, ease: [0.22, 1, 0.36, 1] } as const;
 const MAX_SHOWN = 8;
 
 /** Shows where the voice agent is acting. Never takes pointer events. */
@@ -39,7 +39,7 @@ export function AgentCursor() {
             initial={{ x: vw / 2, y: 20, opacity: 0, scale: 0.8 }}
             animate={{ x: s.x, y: s.y, opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.85 }}
-            transition={reduce ? { duration: 0 } : { x: SPRING, y: SPRING, default: { duration: 0.18 } }}
+            transition={reduce ? { duration: 0 } : { x: GLIDE, y: GLIDE, default: { duration: 0.3 } }}
           >
             {!reduce && s.tap > 0 && (
               <m.span
@@ -71,8 +71,8 @@ export function AgentCursor() {
               </p>
               {s.options.length > 0 && (
                 <ul className="mt-1 space-y-0.5 border-t border-emerald-400/15 pt-1 text-[11px] text-emerald-50/80">
-                  {s.options.slice(0, MAX_SHOWN).map((o) => (
-                    <li key={o} className="truncate">{o}</li>
+                  {s.options.slice(0, MAX_SHOWN).map((o, i) => (
+                    <li key={o} className="truncate">{i + 1}. {o}</li>
                   ))}
                   {s.options.length > MAX_SHOWN && <li>+{s.options.length - MAX_SHOWN} more</li>}
                 </ul>

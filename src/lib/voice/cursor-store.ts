@@ -56,7 +56,15 @@ export const cursor = {
     if (!state.visible) return;
     cancelTimer();
     set({ message, waiting: false, options: [], ring: null });
-    timer = setTimeout(() => set({ visible: false }), 450);
+    timer = setTimeout(() => set({ visible: false }), 900);
+  },
+  /** A short glide in the direction of a voice scroll. */
+  scroll(to: "up" | "down" | "top" | "bottom") {
+    const down = to === "down" || to === "bottom";
+    const x = window.innerWidth * 0.6;
+    cancelTimer();
+    set({ visible: true, waiting: false, options: [], ring: null, message: `Scrolling ${down ? "down" : "up"}`, x, y: window.innerHeight * (down ? 0.65 : 0.35), tap: state.tap + 1 });
+    timer = setTimeout(() => set({ visible: false }), 900);
   },
   hide() {
     cancelTimer();
