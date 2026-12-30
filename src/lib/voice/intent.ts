@@ -189,10 +189,23 @@ export function sanitizeActions(output: unknown, request: IntentRequest): AgentA
   const list = (output as { actions?: unknown } | null)?.actions;
   if (!Array.isArray(list)) return [];
   const noAdd = DELETE_OR_EDIT.test(request.transcript) || !ASKS_ADD.test(request.transcript);
-  return list
+  const actions = list
     .slice(0, 6)
     .map((a) => sanitizeOne(a, request))
     .filter((a): a is AgentAction => a !== null && !(noAdd && a.type === "add_items"));
+  return dropUnnamedFills(actions, request);
+}
+
+/** When one command fills several fields and only some were named, the others are misheard noise. */
+function dropUnnamedFills(actions: AgentAction[], request: IntentRequest): AgentAction[] {
+  const said = request.transcript.toLowerCase();
+  const named = (a: AgentAction) => {
+    if (a.type !== "fill") return true;
+    const label = request.elements.find((e) => e.id === a.targetId)?.label.toLowerCase() ?? "";
+    return label.split(/[^a-z]+/).some((w) => w.length > 2 && w !== "name" && said.includes(w));
+  };
+  const fills = actions.filter((a) => a.type === "fill");
+  return fills.length > 1 && fills.some(named) ? actions.filter(named) : actions;
 }
 
 /** The rest of a chained command, to run after navigating. */

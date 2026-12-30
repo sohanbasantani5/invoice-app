@@ -17,7 +17,9 @@ export type LocalCommand =
   | { kind: "title"; value: string; row: number | null }
   | { kind: "row"; verb: "view" | "open" | "edit" | "duplicate" | "more"; position: number | null; ref: string | null }
   | { kind: "more" }
-  | { kind: "docTypes" };
+  | { kind: "docTypes" }
+  | { kind: "ambiguousInvoice" }
+  | { kind: "duration" };
 
 const PANEL_WORDS: Record<PanelId, string[]> = {
   payment: ["bank", "upi", "signature"],
@@ -41,6 +43,14 @@ const action = (a: VoiceAction): LocalCommand => ({ kind: "actions", actions: [a
 export function routeLocal(spoken: string): LocalCommand | null {
   const s = plain(spoken);
   if (!s) return null;
+
+  // Singular "invoice" with nothing to say which one: the dashboard asks, other screens open the list.
+  if (/^(open( the| an)? invoice|the invoice)$/.test(s)) return { kind: "ambiguousInvoice" };
+
+  // Due date presets.
+  if (/^(change|set)( the)? (duration|due date)$/.test(s)) return { kind: "duration" };
+  const due = /^(?:(?:change|set)(?: the)? (?:duration|due date)(?: to)? |due (?:date )?(?:in )?)?(?:(?:due )?(on receipt)|(7|15|30) (?:days?|din))$/.exec(s);
+  if (due) return action({ type: "set_due", days: due[1] ? 0 : Number(due[2]) });
 
   if (/^(save|save it|save this|save changes|save the changes|save karo|save kar do|सेव|सेव करो)$/.test(s)) return action({ type: "save" });
   if (/^(undo|undo it|redo|download|download it|download pdf)$/.test(s)) {

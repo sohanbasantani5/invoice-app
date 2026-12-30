@@ -228,9 +228,10 @@ async function DashboardData({ supabase, today }: { supabase: Awaited<ReturnType
                 {(recent ?? []).map((r, n) => {
                   const client = (r.buyer as { name?: string } | null)?.name || "—";
                   return (
-                    <li key={r.id} className="rise-in" style={{ ["--i" as string]: 6 + n }}>
+                    <li key={r.id} data-voice-row={r.invoice_number} className="rise-in" style={{ ["--i" as string]: 6 + n }}>
                       <Link
                         href={`/invoices/${r.id}`}
+                        data-voice-row-action="open"
                         className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-accent/[0.05]"
                       >
                         <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#E8F1FF] to-[#EBF7F1] text-xs font-semibold text-[#14533C] ring-1 ring-black/[0.04] dark:from-[#1d2a3a] dark:to-[#1a2e26] dark:text-[#7fd0ad]">

@@ -5,6 +5,7 @@ import { cancelWaiting, executeDomAction, findSaveButton, openOptions, pickWaiti
 import { pickTargetLine } from "./editor-actions";
 import { isDomAction, isFastPath, type AgentAction } from "./intent";
 import { routeLocal, type LocalCommand } from "./local-router";
+import { plain } from "./ordinals";
 import { isCancel } from "./option-match";
 import { scanScreen, type ScreenScan } from "./screen-scanner";
 import * as targets from "./targets";
@@ -12,7 +13,14 @@ import { TEMPLATE_TAGS, templateLabel } from "./template-tags";
 import { emitVoiceAction, readVoiceContext } from "./voice-bus";
 
 export const NOT_UNDERSTOOD = "Sorry, I didn't get that. Try saying it again";
-const BUSY = "I've hit my limit for now. Try again in a minute";
+
+/** Says where a 429 came from, so a Groq quota is never mistaken for something else. */
+export function limitMessage({ source, retryAfter }: { source?: string; retryAfter?: number }): string {
+  const who = source === "groq" ? "Groq limit reached" : "Server limit reached (not Groq)";
+  if (!retryAfter) return `${who} — try again shortly`;
+  const s = Math.ceil(retryAfter);
+  return `${who} — wait ${s > 120 ? `${Math.ceil(s / 60)} min` : `${s}s`}`;
+}
 
 /** Actions safe to take from the local parser when the brain is failing. */
 const HARMLESS = new Set(["navigate", "scroll", "theme", "sidebar", "save", "undo", "redo"]);
@@ -28,6 +36,15 @@ export type AgentHost = {
   waiting?: (on: boolean) => void;
 };
 
+export type Choice = { label: string; said: RegExp; run: () => Promise<string> | string };
+
+const DUE_CHOICES: [string, number, RegExp][] = [
+  ["On receipt", 0, /receipt|^(first|1|1st|pehla)$/],
+  ["7 days", 7, /\b(7|seven)\b|^(second|2|2nd|doosra)$/],
+  ["15 days", 15, /\b(15|fifteen)\b|^(third|3|3rd|teesra)$/],
+  ["30 days", 30, /\b(30|thirty)\b|^(fourth|4|4th|last)$/],
+];
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function askBrain(transcript: string, scan: ScreenScan): Promise<Brain> {
@@ -39,7 +56,11 @@ async function askBrain(transcript: string, scan: ScreenScan): Promise<Brain> {
       body: JSON.stringify({ transcript, route: window.location.pathname + window.location.search, elements: scan.items, savedClients, items }),
       signal: AbortSignal.timeout(5000),
     });
-    if (!res.ok) return { kind: "failed", message: res.status === 429 ? BUSY : undefined };
+    if (res.status === 429) {
+      const limit = (await res.json().catch(() => ({}))) as { source?: string; retryAfter?: number };
+      return { kind: "failed", message: limitMessage(limit) };
+    }
+    if (!res.ok) return { kind: "failed" };
     const data = (await res.json()) as { fallback?: boolean; actions?: AgentAction[]; then?: string };
     if (data.fallback) return { kind: "local" }; // no API key configured
     return data.actions?.length || data.then ? { kind: "ok", actions: data.actions ?? [], then: data.then } : { kind: "failed" };
@@ -62,6 +83,8 @@ export class VoiceAgent {
   private waiting: Waiting | null = null;
   private edited: HTMLElement | null = null;
   private unwatch: (() => void) | null = null;
+  /** A two-to-four way question of our own (no dropdown behind it). */
+  private choices: Choice[] | null = null;
 
   constructor(private readonly host: AgentHost) {}
 
@@ -78,12 +101,24 @@ export class VoiceAgent {
   }
 
   get isWaiting() {
-    return !!this.waiting;
+    return !!this.waiting || !!this.choices;
   }
 
   private startWaiting(waiting: Waiting) {
     this.endWaiting();
     this.waiting = waiting;
+    this.watch(waiting.trigger.ownerDocument);
+  }
+
+  private ask(title: string, choices: Choice[]): string {
+    this.endWaiting();
+    this.choices = choices;
+    cursor.wait(title, choices.map((c) => c.label));
+    this.watch(document);
+    return title;
+  }
+
+  private watch(doc: Document) {
     // Choosing with the mouse (or clicking elsewhere) must clear the card too.
     const done = (e: Event) => {
       // The mic buttons are not a choice.
@@ -91,7 +126,6 @@ export class VoiceAgent {
       this.endWaiting();
       cursor.hide();
     };
-    const doc = waiting.trigger.ownerDocument;
     doc.addEventListener("change", done, true);
     doc.addEventListener("pointerdown", done, true);
     this.unwatch = () => {
@@ -104,12 +138,30 @@ export class VoiceAgent {
   private endWaiting() {
     this.unwatch?.();
     this.unwatch = null;
-    if (!this.waiting) return;
+    if (!this.waiting && !this.choices) return;
     this.waiting = null;
+    this.choices = null;
     this.host.waiting?.(false);
   }
 
   async handle(spoken: string, depth = 0): Promise<string> {
+    if (this.choices) {
+      if (isCancel(spoken)) {
+        this.reset();
+        return "Closed";
+      }
+      const said = plain(spoken);
+      const choice = said.split(" ").length <= 5 && !/\bnew\b/.test(said) ? this.choices.find((c) => c.said.test(said)) : undefined;
+      if (choice) {
+        this.endWaiting();
+        cursor.hide();
+        return choice.run();
+      }
+      // Another clear command drops the question; anything else is asked again without using the brain.
+      if (!routeLocal(spoken) && !isFastPath(spoken)) return "Say the number of your choice, or “cancel”";
+      this.reset();
+    }
+
     if (this.waiting) {
       if (isCancel(spoken)) {
         this.reset();
@@ -219,8 +271,31 @@ export class VoiceAgent {
         cursor.done(`Item ${row + 1}: ${c.value}`);
         return `Item ${row + 1} is now “${c.value}”`;
       }
+      case "ambiguousInvoice": {
+        const toList = () => this.run([{ type: "navigate", path: "/invoices" }], null);
+        const latest = window.location.pathname === "/dashboard" ? targets.findRow(1, null) : null;
+        const link = latest && targets.rowButton(latest, "open");
+        if (!latest || !link) return toList();
+        const number = latest.getAttribute("data-voice-row") ?? "";
+        return this.ask("Which one do you want?", [
+          { label: "Invoices section", said: /\b(first|1|1st|one|pehla|invoices|section|list)\b/, run: toList },
+          {
+            label: `Latest invoice ${number}`.trim(),
+            said: /\b(second|2|2nd|two|doosra|latest|last|recent|newest)\b/,
+            run: () => this.click(link, `Opening ${number}`),
+          },
+        ]);
+      }
+      case "duration":
+        if (!targets.find("#due_date")) return "Open an invoice first";
+        return this.ask(
+          "When is payment due?",
+          DUE_CHOICES.map(([label, days, said]) => ({ label, said, run: () => this.run([{ type: "set_due", days }], null) })),
+        );
       case "row": {
-        const row = targets.findRow(c.position, c.ref);
+        // The dashboard lists only recent invoices, so "last invoice" there means the latest one.
+        const position = c.position === -1 && window.location.pathname === "/dashboard" ? 1 : c.position;
+        const row = targets.findRow(position, c.ref);
         const button = row && targets.rowButton(row, c.verb === "open" ? "open" : c.verb);
         if (!row || !button) return null;
         const number = row.getAttribute("data-voice-row") ?? "invoice";

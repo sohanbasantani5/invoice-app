@@ -29,7 +29,7 @@ export async function POST(request: Request) {
         model,
         ...modelParams(model),
         temperature: 0,
-        max_tokens: 350,
+        max_tokens: 300,
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
@@ -40,7 +40,11 @@ export async function POST(request: Request) {
     });
     if (!res.ok) {
       console.warn(`[voice/intent] Groq returned ${res.status}`);
-      return NextResponse.json({ error: "Intent service unavailable" }, { status: res.status === 429 ? 429 : 502 });
+      if (res.status === 429) {
+        const retryAfter = Number(res.headers.get("retry-after")) || undefined;
+        return NextResponse.json({ error: "Rate limited", source: "groq", retryAfter }, { status: 429 });
+      }
+      return NextResponse.json({ error: "Intent service unavailable" }, { status: 502 });
     }
     const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
     const output: unknown = JSON.parse(data.choices?.[0]?.message?.content ?? "{}");

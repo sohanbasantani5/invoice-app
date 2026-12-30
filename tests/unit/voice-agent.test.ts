@@ -89,6 +89,14 @@ describe("universal action validator", () => {
     expect(run("x", { type: "navigate", to: "/settings", settingsTab: "payments" })).toEqual([{ type: "navigate", path: "/settings?tab=payments" }]);
     expect(run("x", { type: "scroll", direction: "down" })).toEqual([{ type: "scroll", to: "down" }]);
   });
+  it("drops a second fill for a field that was never named", () => {
+    const request = parseIntentRequest({
+      transcript: "honda contact person write the name of the girl priya",
+      elements: [{ id: "e1", kind: "input", label: "Client / company name" }, { id: "e2", kind: "input", label: "Contact person" }],
+    })!;
+    const out = sanitizeActions({ actions: [{ type: "fill", targetId: "e1", value: "Honda" }, { type: "fill", targetId: "e2", value: "Priya" }] }, request);
+    expect(out).toEqual([{ type: "fill", targetId: "e2", value: "Priya" }]);
+  });
   it("strips leftover filler from values", () => {
     expect(cleanValue("Girl Priya")).toBe("Priya");
     expect(cleanValue("write the name of the girl Priya")).toBe("Priya");
