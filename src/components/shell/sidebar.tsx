@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import * as m from "motion/react-m";
 import { LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NAV, isActive } from "./nav";
@@ -12,26 +12,9 @@ import { openCommandMenu } from "./command-menu-events";
 import { signOut } from "@/app/(auth)/actions";
 import type { ProfileSummary } from "@/lib/profile/mapping";
 import { SidebarProfileSwitcher } from "./profile-switcher";
+import { setSidebarCollapsed, useSidebarCollapsed } from "./sidebar-state";
 
-const KEY = "sidebar-collapsed";
-const listeners = new Set<() => void>();
-function readCollapsed() {
-  try {
-    return localStorage.getItem(KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-function setCollapsed(v: boolean) {
-  try {
-    localStorage.setItem(KEY, v ? "1" : "0");
-  } catch {}
-  listeners.forEach((l) => l());
-}
-function subscribe(l: () => void) {
-  listeners.add(l);
-  return () => listeners.delete(l);
-}
+const EASE = [0.22, 1, 0.36, 1] as const;
 
 export function Sidebar({
   businessName,
@@ -45,7 +28,7 @@ export function Sidebar({
   currentUserId?: string | null;
 }) {
   const pathname = usePathname();
-  const collapsed = useSyncExternalStore(subscribe, readCollapsed, () => false);
+  const collapsed = useSidebarCollapsed();
 
   const item = cn(
     "flex h-9 items-center gap-3 rounded-lg px-2.5 text-sm",
@@ -75,6 +58,7 @@ export function Sidebar({
 
       <Link
         href="/invoices/new"
+        prefetch
         aria-label={collapsed ? "New invoice" : undefined}
         className={cn(item, "mb-2 bg-accent font-medium text-on-accent hover:bg-accent-hover")}
       >
@@ -105,17 +89,25 @@ export function Sidebar({
             <Link
               key={href}
               href={href}
+              prefetch
               aria-current={active ? "page" : undefined}
               aria-label={collapsed ? label : undefined}
               className={cn(
                 item,
-                active
-                  ? "bg-accent/[0.08] font-semibold text-accent shadow-[inset_0_0_0_1px_rgba(20,83,60,0.10)]"
-                  : "text-ink-2 hover:bg-black/[0.04] hover:text-ink dark:hover:bg-white/[0.05]",
+                "relative",
+                active ? "font-semibold text-accent" : "text-ink-2 transition-colors duration-200 hover:bg-black/[0.04] hover:text-ink dark:hover:bg-white/[0.05]",
               )}
             >
-              <Icon className={cn("size-[18px]", active ? "stroke-[2]" : "stroke-[1.5]")} aria-hidden />
-              {!collapsed && label}
+              {active && (
+                <m.span
+                  layoutId="sidebar-active-pill"
+                  aria-hidden
+                  className="absolute inset-0 rounded-lg bg-accent/[0.08] shadow-[inset_0_0_0_1px_rgba(20,83,60,0.10)]"
+                  transition={{ duration: 0.4, ease: EASE }}
+                />
+              )}
+              <Icon className={cn("relative size-[18px]", active ? "stroke-[2]" : "stroke-[1.5]")} aria-hidden />
+              {!collapsed && <span className="relative">{label}</span>}
             </Link>
           );
         })}
@@ -135,7 +127,7 @@ export function Sidebar({
         </form>
         <button
           type="button"
-          onClick={() => setCollapsed(!collapsed)}
+          onClick={() => setSidebarCollapsed(!collapsed)}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           className={cn(item, "text-ink-3 hover:bg-surface-2 hover:text-ink")}
         >

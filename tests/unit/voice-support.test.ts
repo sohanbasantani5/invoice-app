@@ -115,3 +115,16 @@ describe("WebSpeechProvider", () => {
     expect(err).toHaveBeenCalledWith("Microphone permission denied");
   });
 });
+
+describe("fuzzy saved-client matching", () => {
+  const cs = [{ name: "Famefusion" }, { name: "Acme Traders" }, { name: "Gunj Media" }];
+  it("maps a Chrome mishearing to the saved client", () => {
+    expect(matchClient(cs, "frame")?.name).toBe("Famefusion");
+    expect(matchClient(cs, "fame")?.name).toBe("Famefusion");
+    expect(matchClient(cs, "akme")?.name).toBe("Acme Traders");
+  });
+  it("does not pick a client when nothing is close or two are equally close", () => {
+    expect(matchClient(cs, "zebra")).toBeNull();
+    expect(matchClient([{ name: "Fame One" }, { name: "Fame Two" }], "fram")).toBeNull();
+  });
+});

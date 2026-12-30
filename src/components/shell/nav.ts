@@ -1,4 +1,4 @@
-import { FileText, LayoutDashboard, Package, Settings, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, FileText, LayoutDashboard, Package, Settings, Users, type LucideIcon } from "lucide-react";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon };
 
@@ -7,6 +7,7 @@ export const NAV: NavItem[] = [
   { href: "/invoices", label: "Invoices", icon: FileText },
   { href: "/clients", label: "Clients", icon: Users },
   { href: "/items", label: "Items", icon: Package },
+  { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 

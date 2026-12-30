@@ -1,0 +1,204 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import * as m from "motion/react-m";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { formatDate, formatMoney } from "@/lib/format";
+import {
+  KIND_LABEL,
+  buildCalendarEvents,
+  comingUp,
+  eventsByDate,
+  monthGrid,
+  shiftMonth,
+  type CalendarEvent,
+  type CalendarInvoice,
+  type CalendarKind,
+} from "@/lib/calendar/events";
+
+const EASE = [0.22, 1, 0.36, 1] as const;
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+const PILL: Record<CalendarKind, string> = {
+  issue: "bg-[#E3F3EA] text-[#14533C] dark:bg-[#173a2c] dark:text-[#7fd0ad]",
+  due: "bg-[#FFF1DC] text-[#9A5B0B] dark:bg-[#3a2a12] dark:text-[#e5b062]",
+  overdue: "bg-[#FDE7E7] text-[#B23A3A] dark:bg-[#3a1b1b] dark:text-[#ec8c8c]",
+  paid: "bg-[#DDFB4B] text-[#0D231C]",
+};
+const DOT: Record<CalendarKind, string> = {
+  issue: "bg-[#2E9B72]",
+  due: "bg-[#D98A1F]",
+  overdue: "bg-[#D45454]",
+  paid: "bg-[#B9DB2E]",
+};
+
+const href = (e: CalendarEvent) => (e.status === "draft" ? `/invoices/${e.invoiceId}/edit` : `/invoices/${e.invoiceId}`);
+
+function EventRow({ e }: { e: CalendarEvent }) {
+  return (
+    <Link href={href(e)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors duration-300 hover:bg-accent/[0.06]">
+      <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", PILL[e.kind])}>{KIND_LABEL[e.kind]}</span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium">{e.client}</p>
+        <p className="tnum truncate text-xs text-ink-3">{e.number}</p>
+      </div>
+      <span className="tnum text-sm font-semibold">{formatMoney(e.totalPaise, e.currency)}</span>
+    </Link>
+  );
+}
+
+export function CalendarView({ invoices, today }: { invoices: CalendarInvoice[]; today: string }) {
+  const [year, setYear] = useState(Number(today.slice(0, 4)));
+  const [month, setMonth] = useState(Number(today.slice(5, 7)) - 1);
+  const [selected, setSelected] = useState(today);
+
+  const events = useMemo(() => buildCalendarEvents(invoices, today), [invoices, today]);
+  const byDate = useMemo(() => eventsByDate(events), [events]);
+  const upcoming = useMemo(() => comingUp(events, today), [events, today]);
+  const weeks = monthGrid(year, month);
+  const dayEvents = byDate.get(selected) ?? [];
+
+  const go = (delta: number) => {
+    const n = shiftMonth(year, month, delta);
+    setYear(n.year);
+    setMonth(n.month);
+  };
+  const goToday = () => {
+    setYear(Number(today.slice(0, 4)));
+    setMonth(Number(today.slice(5, 7)) - 1);
+    setSelected(today);
+  };
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
+      <section aria-label="Month" className="rounded-[20px] border border-white/90 bg-white p-4 shadow-[0_4px_24px_rgba(15,23,42,0.04)] md:p-5 dark:border-white/[0.06] dark:bg-surface">
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <h2 className="mr-auto font-heading text-[1.25rem] font-semibold tracking-tight">
+            {MONTH_NAMES[month]} {year}
+          </h2>
+          <button type="button" onClick={goToday} className="h-9 rounded-full border border-border px-4 text-sm font-medium hover:bg-surface-2">
+            Today
+          </button>
+          <div className="flex gap-1">
+            <button type="button" onClick={() => go(-1)} aria-label="Previous month" className="grid size-9 place-items-center rounded-full border border-border hover:bg-surface-2">
+              <ChevronLeft className="size-4" aria-hidden />
+            </button>
+            <button type="button" onClick={() => go(1)} aria-label="Next month" className="grid size-9 place-items-center rounded-full border border-border hover:bg-surface-2">
+              <ChevronRight className="size-4" aria-hidden />
+            </button>
+          </div>
+        </div>
+
+        <div className="mb-3 flex flex-wrap gap-3 text-xs text-ink-2" aria-label="Legend">
+          {(Object.keys(KIND_LABEL) as CalendarKind[]).map((k) => (
+            <span key={k} className="inline-flex items-center gap-1.5">
+              <span className={cn("size-2 rounded-full", DOT[k])} aria-hidden />
+              {KIND_LABEL[k]}
+            </span>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-7 border-b border-border pb-2 text-center text-[11px] font-medium tracking-wide text-ink-3 uppercase">
+          {WEEKDAYS.map((d) => (
+            <span key={d}>{d}</span>
+          ))}
+        </div>
+        <m.div
+          key={`${year}-${month}`}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, ease: EASE }}
+          className="grid grid-cols-7 gap-px pt-1"
+        >
+          {weeks.flat().map((cell) => {
+            const list = byDate.get(cell.date) ?? [];
+            const isToday = cell.date === today;
+            const isSel = cell.date === selected;
+            return (
+              <button
+                key={cell.date}
+                type="button"
+                onClick={() => setSelected(cell.date)}
+                aria-label={`${formatDate(cell.date)}${list.length ? `, ${list.length} event${list.length === 1 ? "" : "s"}` : ""}`}
+                aria-pressed={isSel}
+                className={cn(
+                  "flex min-h-[4.5rem] flex-col items-stretch gap-1 rounded-xl p-1.5 text-left transition-colors duration-200 md:min-h-[5.75rem]",
+                  cell.inMonth ? "" : "opacity-40",
+                  isSel ? "bg-accent/[0.08] ring-1 ring-accent/40" : "hover:bg-black/[0.03] dark:hover:bg-white/[0.04]",
+                )}
+              >
+                <span
+                  className={cn(
+                    "tnum grid size-6 place-items-center rounded-full text-xs",
+                    isToday ? "bg-accent font-semibold text-on-accent" : "text-ink-2",
+                  )}
+                >
+                  {Number(cell.date.slice(8))}
+                </span>
+                <span className="hidden flex-col gap-0.5 md:flex">
+                  {list.slice(0, 2).map((e) => (
+                    <span key={e.kind + e.invoiceId} className={cn("truncate rounded-md px-1.5 py-0.5 text-[10px] leading-tight font-medium", PILL[e.kind])}>
+                      {KIND_LABEL[e.kind]} · {e.client}
+                    </span>
+                  ))}
+                  {list.length > 2 && <span className="px-1 text-[10px] text-ink-3">+{list.length - 2} more</span>}
+                </span>
+                <span className="flex gap-0.5 md:hidden">
+                  {[...new Set(list.map((e) => e.kind))].map((k) => (
+                    <span key={k} className={cn("size-1.5 rounded-full", DOT[k])} aria-hidden />
+                  ))}
+                </span>
+              </button>
+            );
+          })}
+        </m.div>
+      </section>
+
+      <div className="flex flex-col gap-4">
+        <section aria-label="Selected day" className="rounded-[20px] border border-white/90 bg-white p-2 shadow-[0_4px_24px_rgba(15,23,42,0.04)] dark:border-white/[0.06] dark:bg-surface">
+          <h2 className="px-3 pt-3 pb-1 font-heading text-[1.0625rem] font-semibold tracking-tight">Selected day</h2>
+          <p className="px-3 pb-2 text-caption">{formatDate(selected)}</p>
+          {dayEvents.length === 0 ? (
+            <p className="px-3 pt-2 pb-5 text-sm text-ink-3">Nothing on this day.</p>
+          ) : (
+            <ul>
+              {dayEvents.map((e) => (
+                <li key={e.kind + e.invoiceId}>
+                  <EventRow e={e} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section aria-label="Coming up" className="rounded-[20px] border border-white/90 bg-white p-2 shadow-[0_4px_24px_rgba(15,23,42,0.04)] dark:border-white/[0.06] dark:bg-surface">
+          <h2 className="flex items-center gap-2 px-3 pt-3 pb-1 font-heading text-[1.0625rem] font-semibold tracking-tight">
+            <CalendarDays className="size-4 text-accent" aria-hidden /> Coming up
+          </h2>
+          {upcoming.length === 0 ? (
+            <p className="px-3 pt-2 pb-5 text-sm text-ink-3">No upcoming due dates.</p>
+          ) : (
+            <ul>
+              {upcoming.map((e) => (
+                <li key={e.invoiceId}>
+                  <Link href={href(e)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors duration-300 hover:bg-accent/[0.06]">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{e.client}</p>
+                      <p className="tnum truncate text-xs text-ink-3">
+                        {e.number} · due {formatDate(e.date)}
+                      </p>
+                    </div>
+                    <span className="tnum text-sm font-semibold">{formatMoney(e.totalPaise, e.currency)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

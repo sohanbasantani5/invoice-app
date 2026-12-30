@@ -2,18 +2,30 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Mic, Square } from "lucide-react";
+import { Mic, MicOff, Square } from "lucide-react";
+import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
-import { parseCommand, type VoiceAction } from "@/lib/voice/command-parser";
+import { parseCommand, type ShellVoiceAction } from "@/lib/voice/command-parser";
 import { createSpeechProvider, UNSUPPORTED_MESSAGE, type SpeechProvider, type VoiceLanguage } from "@/lib/voice/speech-provider";
 import { emitVoiceAction } from "@/lib/voice/voice-bus";
+import { scrollPage } from "@/lib/voice/scroll";
+import { getSidebarCollapsed, setSidebarCollapsed } from "@/components/shell/sidebar-state";
 
 const NAV_LABEL: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/invoices": "Invoices",
   "/invoices/new": "New invoice",
   "/clients": "Clients",
+  "/items": "Items",
+  "/calendar": "Calendar",
   "/settings": "Settings",
+};
+const TAB_LABEL: Record<string, string> = {
+  profile: "Profile",
+  payments: "Payments",
+  defaults: "Invoice defaults",
+  email: "Email",
+  account: "Account",
 };
 const NEEDS_EDITOR = "Open an invoice first";
 
@@ -21,11 +33,24 @@ function formatMs(ms: number) {
   return ms < 1 ? "<1ms" : `${Math.round(ms)}ms`;
 }
 
+function navLabel(path: string): string {
+  const [base, query] = path.split("?");
+  const tab = query ? new URLSearchParams(query).get("tab") : null;
+  if (tab && TAB_LABEL[tab]) return `Settings › ${TAB_LABEL[tab]}`;
+  return NAV_LABEL[base] ?? base;
+}
+
 /** Top-center voice notch. Persistent in the authenticated layout; click to listen. */
 export function VoiceAssistant() {
   const router = useRouter();
+  const { resolvedTheme, setTheme } = useTheme();
+  const themeRef = useRef({ resolvedTheme, setTheme });
+  useEffect(() => {
+    themeRef.current = { resolvedTheme, setTheme };
+  });
   const providerRef = useRef<SpeechProvider | null>(null);
   const [listening, setListening] = useState(false);
+  const [muted, setMuted] = useState(false);
   const [lang, setLang] = useState<VoiceLanguage>("en-IN");
   const [text, setText] = useState("");
   const [badge, setBadge] = useState<string | null>(null);
@@ -40,11 +65,24 @@ export function VoiceAssistant() {
   }, []);
 
   const run = useCallback(
-    (action: Extract<VoiceAction, { type: "navigate" | "unknown" }>): string => {
+    (action: ShellVoiceAction): string => {
       switch (action.type) {
         case "navigate":
           router.push(action.path);
-          return `Opening ${NAV_LABEL[action.path] ?? action.path}`;
+          return `Opening ${navLabel(action.path)}`;
+        case "scroll":
+          scrollPage(action.to);
+          return `Scroll ${action.to}`;
+        case "theme": {
+          const next = action.mode === "toggle" ? (themeRef.current.resolvedTheme === "dark" ? "light" : "dark") : action.mode;
+          themeRef.current.setTheme(next);
+          return next === "dark" ? "Dark mode" : "Light mode";
+        }
+        case "sidebar": {
+          const next = action.collapsed ?? !getSidebarCollapsed();
+          setSidebarCollapsed(next);
+          return next ? "Sidebar collapsed" : "Sidebar expanded";
+        }
         case "unknown":
           return "Didn't catch that";
       }
@@ -60,7 +98,7 @@ export function VoiceAssistant() {
       setText(spoken);
       if (!actions.length) return;
       const parts = actions.map((a) => {
-        if (a.type === "navigate" || a.type === "unknown") return run(a);
+        if (a.type === "navigate" || a.type === "scroll" || a.type === "theme" || a.type === "sidebar" || a.type === "unknown") return run(a);
         const result = emitVoiceAction(a);
         return result ? (result.message ?? "Done") : NEEDS_EDITOR;
       });
@@ -76,8 +114,9 @@ export function VoiceAssistant() {
     p.onFinal((t) => handleFinal(t));
     p.onError((m) => flash(setHint, hintTimer, m, 3000));
     p.onStateChange((s) => {
-      setListening(s === "listening");
-      if (s === "idle") setText("");
+      setListening(s !== "idle");
+      setMuted(s === "paused");
+      if (s !== "listening") setText("");
     });
     return () => p.stop();
   }, [handleFinal, flash]);
@@ -95,6 +134,13 @@ export function VoiceAssistant() {
   const end = () => {
     providerRef.current?.stop();
     setListening(false);
+    setMuted(false);
+  };
+  const toggleMute = () => {
+    const p = providerRef.current;
+    if (!p) return;
+    if (muted) p.resume();
+    else p.pause();
   };
   const toggleLang = () => {
     const next: VoiceLanguage = lang === "en-IN" ? "hi-IN" : "en-IN";
@@ -102,20 +148,20 @@ export function VoiceAssistant() {
     providerRef.current?.setLanguage(next);
   };
 
-  const label = text || badge || "Listening…";
+  const label = muted ? "Muted" : text || badge || "Listening…";
 
   return (
-    <div className="pointer-events-none fixed top-0 left-1/2 z-50 -translate-x-1/2" data-voice-assistant>
+    <div className="pointer-events-none fixed top-0.5 left-1/2 z-50 -translate-x-1/2" data-voice-assistant>
       <div
         className={cn(
-          "pointer-events-auto flex items-center bg-neutral-950/95 text-white rounded-b-xl px-4 py-1.5 shadow-sm transition-all duration-200 ease-out",
+          "pointer-events-auto flex items-center rounded-full border border-emerald-400/20 bg-[#0d2e1e]/95 px-4 py-1.5 text-[#f1f8f3] shadow-lg backdrop-blur transition-all duration-200 ease-out",
           listening ? "min-w-[min(20rem,92vw)] max-w-[92vw] gap-3" : "gap-2",
         )}
       >
         {listening ? (
           <>
-            <span aria-hidden className="size-2 shrink-0 animate-pulse rounded-full bg-emerald-400" />
-            <span className="min-w-0 flex-1 truncate text-xs" aria-live="polite">{label}</span>
+            <span aria-hidden className={cn("size-2 shrink-0 rounded-full", muted ? "bg-amber-400/80" : "animate-pulse bg-emerald-400")} />
+            <span className={cn("min-w-0 flex-1 truncate text-xs", muted && "text-amber-200/90")} aria-live="polite">{label}</span>
             <button
               type="button"
               onClick={toggleLang}
@@ -126,12 +172,24 @@ export function VoiceAssistant() {
               <span className="text-white/40"> / </span>
               <span className={lang === "hi-IN" ? "text-white" : "text-white/50"}>HI</span>
             </button>
-            <Mic aria-hidden className="size-3.5 shrink-0 text-emerald-400" />
+            <button
+              type="button"
+              onClick={toggleMute}
+              aria-pressed={muted}
+              aria-label={muted ? "Unmute microphone" : "Mute microphone"}
+              title={muted ? "Muted. Click to resume" : "Click to mute"}
+              className={cn(
+                "grid size-6 shrink-0 place-items-center rounded-md hover:bg-white/20",
+                muted ? "bg-amber-400/15 text-amber-300" : "bg-white/10 text-emerald-300",
+              )}
+            >
+              {muted ? <MicOff aria-hidden className="size-3.5" /> : <Mic aria-hidden className="size-3.5" />}
+            </button>
             <button
               type="button"
               onClick={end}
               aria-label="Stop listening"
-              className="grid size-5 shrink-0 place-items-center rounded-md bg-white/10 hover:bg-white/20"
+              className="grid size-6 shrink-0 place-items-center rounded-md bg-white/10 hover:bg-white/20"
             >
               <Square aria-hidden className="size-2.5 fill-current" />
             </button>
@@ -145,20 +203,12 @@ export function VoiceAssistant() {
             className="flex items-center gap-2"
           >
             <Mic aria-hidden className="size-3.5" />
-            {badge ? (
-              <span className="max-w-[70vw] truncate text-xs">{badge}</span>
-            ) : (
-              <span aria-hidden className="flex items-end gap-0.5">
-                <i className="h-1 w-0.5 rounded bg-white/60" />
-                <i className="h-2 w-0.5 rounded bg-white/60" />
-                <i className="h-1 w-0.5 rounded bg-white/60" />
-              </span>
-            )}
+            {badge ? <span className="max-w-[70vw] truncate text-xs">{badge}</span> : null}
           </button>
         )}
       </div>
       {hint ? (
-        <div role="status" className="pointer-events-none mt-1 rounded-md bg-neutral-950/95 px-3 py-1 text-center text-xs text-white shadow-sm">
+        <div role="status" className="pointer-events-none mt-1 rounded-md border border-emerald-400/20 bg-[#0d2e1e]/95 px-3 py-1 text-center text-xs text-[#f1f8f3] shadow-lg">
           {hint}
         </div>
       ) : null}

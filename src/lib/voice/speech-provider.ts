@@ -4,11 +4,15 @@
  */
 
 export type VoiceLanguage = "en-IN" | "hi-IN";
-export type SpeechState = "idle" | "listening";
+export type SpeechState = "idle" | "listening" | "paused";
 
 export interface SpeechProvider {
   start(): void;
   stop(): void;
+  /** Mute: stop recognising but stay active (state "paused"). */
+  pause(): void;
+  /** Un-mute after pause(). */
+  resume(): void;
   setLanguage(lang: VoiceLanguage): void;
   isSupported(): boolean;
   onInterim(cb: (text: string) => void): void;
@@ -58,6 +62,7 @@ export class WebSpeechProvider implements SpeechProvider {
   private rec: RecognitionLike | null = null;
   private lang: VoiceLanguage = "en-IN";
   private wanted = false;
+  private paused = false;
   private interim: (t: string) => void = noop;
   private final: (t: string) => void = noop;
   private error: (m: string) => void = noop;
@@ -84,7 +89,7 @@ export class WebSpeechProvider implements SpeechProvider {
 
   setLanguage(lang: VoiceLanguage) {
     this.lang = lang;
-    if (this.wanted) {
+    if (this.wanted && !this.paused) {
       // The language is fixed per recognition session, so restart it (onend re-opens it).
       this.rec?.stop();
     }
@@ -100,7 +105,36 @@ export class WebSpeechProvider implements SpeechProvider {
     this.open();
   }
 
+  pause() {
+    if (!this.wanted || this.paused) return;
+    this.paused = true;
+    this.detach();
+    this.state("paused");
+  }
+
+  resume() {
+    if (!this.wanted || !this.paused) return;
+    this.paused = false;
+    this.open();
+  }
+
+  private detach() {
+    const rec = this.rec;
+    this.rec = null;
+    if (rec) {
+      rec.onend = null;
+      rec.onresult = null;
+      rec.onerror = null;
+      try {
+        rec.stop();
+      } catch {
+        /* already stopped */
+      }
+    }
+  }
+
   stop() {
+    this.paused = false;
     this.wanted = false;
     const rec = this.rec;
     this.rec = null;

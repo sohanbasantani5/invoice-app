@@ -25,9 +25,10 @@ import { StatusPill } from "../status-pill";
 import { EmailButton } from "../email-button";
 import { buyerFormFromClient, calcDocument, emptyLine, formToDocument } from "@/lib/invoice/document";
 import { useVoiceActions } from "@/lib/voice/use-voice-actions";
-import { applyAddItems, matchClient, pickTargetLine, toInputNumber } from "@/lib/voice/editor-actions";
+import { BUYER_FIELD, applyAddItems, findStateCode, matchClient, pickTargetLine, toInputNumber } from "@/lib/voice/editor-actions";
 import { buildPaperModel } from "@/lib/invoice/paper-model";
 import { createDraftAutosaver } from "@/lib/invoice/draft-autosave";
+import { addDaysISO } from "@/lib/format";
 import {
   createEditHistory,
   HISTORY_COMMIT_MS,
@@ -484,7 +485,27 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
       case "redo":
         redo();
         return "Redo";
-      case "toggle_proforma": {
+      case "set_template": {
+        setValue("template_id", action.id, { shouldDirty: true, shouldTouch: true });
+        return `Template ${getTemplate(action.id).name}`;
+      }
+      case "set_due": {
+        const issue = getValues("issue_date");
+        if (!issue) return "Set an issue date first";
+        setValue("due_date", addDaysISO(issue, action.days), { shouldDirty: true });
+        return action.days === 0 ? "Due on receipt" : `Due in ${action.days} days`;
+      }
+      case "set_field": {
+        if (action.field === "state") {
+          const code = findStateCode(action.value);
+          if (!code) return `Unknown state ${action.value}`;
+          setValue("buyer.state_code", code, { shouldDirty: true });
+          onClientState(code);
+          return `State ${stateLabel(code)}`;
+        }
+        setValue(`buyer.${BUYER_FIELD[action.field]}`, action.value, { shouldDirty: true });
+        return `${action.field.replace("_", " ")} ${action.value}`;
+      }      case "toggle_proforma": {
         const cur = Boolean(getValues("is_proforma"));
         const next = action.value ?? !cur;
         setValue("is_proforma", next, { shouldDirty: true });
@@ -579,7 +600,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
       <div className="lg:grid lg:grid-cols-[45fr_55fr] lg:items-stretch">
         {/* ── Form column ── */}
         <div className={cn("min-w-0 bg-bg pb-12 lg:min-h-dvh lg:flex lg:flex-col lg:justify-between", view === "preview" && "hidden lg:block")}>
-          <div className="glass sticky top-0 z-20 border-x-0 border-t-0 px-4 py-3 md:px-6">
+          <div className="glass sticky top-0 z-20 border-x-0 border-t-0 px-4 pt-11 pb-3 md:px-6">
             <div className="flex items-center gap-3">
               <Link href={id ? `/invoices/${id}` : "/invoices"} className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "press")} aria-label={id ? "Back to invoice" : "Back to invoices"}>
                 <ArrowLeft aria-hidden />
@@ -809,7 +830,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
           className={cn("min-w-0 bg-surface-2 lg:min-h-dvh lg:border-l lg:border-border", view === "edit" && "hidden lg:block")}
         >
           <div className="lg:sticky lg:top-0">
-          <div className="sticky top-0 z-20 border-b border-border bg-bg/95 px-4 pb-3 backdrop-blur lg:hidden">{viewTabs}</div>
+          <div className="sticky top-0 z-20 border-b border-border bg-bg/95 px-4 pt-11 pb-3 backdrop-blur lg:hidden">{viewTabs}</div>
           <div className="px-4 pt-4 pb-32 md:px-8 lg:pt-8 lg:pb-12">
             <p className="sr-only" aria-live="polite">
               Preview total {model.totals.find((t) => t.rule)?.value}

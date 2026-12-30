@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/server";
 import { PageHeader } from "@/components/shell/page-header";
@@ -18,7 +17,7 @@ import { profileSummaries } from "@/lib/profile/summaries";
 import { getSwitcherAccountsAndProfiles } from "@/lib/profile/linked-accounts";
 import { gmailConfigured } from "@/lib/gmail/google";
 import { connectedGmail } from "@/lib/invoice/load";
-import { cn } from "@/lib/utils";
+import { SettingsTabs } from "./settings-tabs";
 
 export const metadata = { title: "Settings" };
 
@@ -53,28 +52,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         title="Settings"
         description={activeProfile ? `Editing ${activeProfile.profile_label}. Switch profiles from the top of the menu.` : undefined}
       />
-      <nav aria-label="Settings sections" className="-mx-4 mb-8 overflow-x-auto px-4">
-        <ul className="flex gap-1 border-b border-border">
-          {TABS.map((t) => (
-            <li key={t.id}>
-              <Link
-                href={`/settings?tab=${t.id}`}
-                scroll={false}
-                aria-current={tab === t.id ? "page" : undefined}
-                className={cn(
-                  "-mb-px block border-b-2 px-3 py-2.5 text-sm whitespace-nowrap",
-                  tab === t.id ? "border-accent font-medium text-ink" : "border-transparent text-ink-3 hover:text-ink",
-                )}
-              >
-                {t.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <SettingsTabs tabs={TABS} active={tab} />
 
       {/* Re-mount the forms when the active profile changes so they show that profile's values. */}
-      <div key={activeProfile?.id ?? "none"} className="flex flex-col gap-6">
+      <div key={`${activeProfile?.id ?? "none"}-${tab}`} className="panel-fade flex flex-col gap-6">
         {tab === "profile" && (
           <>
             {allProfiles.length > 0 && (

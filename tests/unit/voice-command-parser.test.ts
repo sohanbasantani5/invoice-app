@@ -98,3 +98,65 @@ describe("voice command parser", () => {
     expect((performance.now() - t0) / 50).toBeLessThan(10);
   });
 });
+
+describe("voice parser v2: navigation, shell, fields", () => {
+  const one = (s: string) => parseCommand(s)[0];
+  it("flexible Hinglish and Devanagari navigation", () => {
+    expect(parseCommand("dashboard ko open karo")).toEqual([{ type: "navigate", path: "/dashboard" }]);
+    expect(parseCommand("नया इनवॉइस ओपन करो")).toEqual([{ type: "navigate", path: "/invoices/new" }]);
+    expect(parseCommand("डैशबोर्ड खोलो")).toEqual([{ type: "navigate", path: "/dashboard" }]);
+    expect(parseCommand("कैलेंडर खोलो")).toEqual([{ type: "navigate", path: "/calendar" }]);
+    expect(parseCommand("open calendar")).toEqual([{ type: "navigate", path: "/calendar" }]);
+  });
+  it("items alone opens /items, an item list still adds items", () => {
+    expect(parseCommand("items")).toEqual([{ type: "navigate", path: "/items" }]);
+    expect(parseCommand("open items")).toEqual([{ type: "navigate", path: "/items" }]);
+    expect(parseCommand("add items chawal aur roti")).toEqual([{ type: "add_items", names: ["Chawal", "Roti"] }]);
+    expect(parseCommand("add email marketing")).toEqual([{ type: "add_items", names: ["Email Marketing"] }]);
+  });
+  it("settings sub-tabs", () => {
+    expect(parseCommand("go to settings and go to the payments section")).toEqual([{ type: "navigate", path: "/settings?tab=payments" }]);
+    expect(parseCommand("payments section")).toEqual([{ type: "navigate", path: "/settings?tab=payments" }]);
+    expect(parseCommand("settings")).toEqual([{ type: "navigate", path: "/settings" }]);
+    expect(parseCommand("go to invoice defaults")).toEqual([{ type: "navigate", path: "/settings?tab=defaults" }]);
+    expect(parseCommand("पेमेंट्स सेक्शन खोलो")).toEqual([{ type: "navigate", path: "/settings?tab=payments" }]);
+  });
+  it("scrolling", () => {
+    expect(one("scroll down")).toEqual({ type: "scroll", to: "down" });
+    expect(one("neeche jao")).toEqual({ type: "scroll", to: "down" });
+    expect(one("scroll up")).toEqual({ type: "scroll", to: "up" });
+    expect(one("upar jao")).toEqual({ type: "scroll", to: "up" });
+    expect(one("scroll top")).toEqual({ type: "scroll", to: "top" });
+    expect(one("scroll bottom")).toEqual({ type: "scroll", to: "bottom" });
+  });
+  it("theme and sidebar", () => {
+    expect(one("dark mode")).toEqual({ type: "theme", mode: "dark" });
+    expect(one("light mode")).toEqual({ type: "theme", mode: "light" });
+    expect(one("toggle theme")).toEqual({ type: "theme", mode: "toggle" });
+    expect(one("collapse sidebar")).toEqual({ type: "sidebar", collapsed: true });
+    expect(one("expand sidebar")).toEqual({ type: "sidebar", collapsed: false });
+  });
+  it("template switching", () => {
+    expect(one("select proforma corporate")).toEqual({ type: "set_template", id: "proforma-corporate" });
+    expect(one("classic")).toEqual({ type: "set_template", id: "default" });
+    expect(one("proforma on")).toEqual({ type: "toggle_proforma", value: true });
+    expect(one("proforma off")).toEqual({ type: "toggle_proforma", value: false });
+  });
+  it("client fields with phonetic aliases", () => {
+    expect(one("right the pend it is ABCD")).toEqual({ type: "set_field", field: "pan", value: "ABCD" });
+    expect(one("on the city section died Gujarat")).toEqual({ type: "set_field", field: "city", value: "Gujarat" });
+    expect(one("gst 24 AAAAA 1234 A 1 Z 5")).toEqual({ type: "set_field", field: "gstin", value: "24AAAAA1234A1Z5" });
+    expect(one("pin code 380001")).toEqual({ type: "set_field", field: "pincode", value: "380001" });
+    expect(one("email abc at gmail dot com")).toEqual({ type: "set_field", field: "email", value: "abc@gmail.com" });
+    expect(one("contact person Ravi Shah")).toEqual({ type: "set_field", field: "contact_person", value: "Ravi Shah" });
+    expect(one("phone 98765 43210")).toEqual({ type: "set_field", field: "phone", value: "9876543210" });
+  });
+  it("a client name containing a field word stays a client", () => {
+    expect(one("client phone pe")).toEqual({ type: "set_client", name: "Phone Pe" });
+  });
+  it("due date presets", () => {
+    expect(one("due date on receipt")).toEqual({ type: "set_due", days: 0 });
+    expect(one("due date 15 days")).toEqual({ type: "set_due", days: 15 });
+    expect(one("30 days")).toEqual({ type: "set_due", days: 30 });
+  });
+});

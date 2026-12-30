@@ -1,7 +1,7 @@
-﻿import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const protectedPaths = ["/dashboard", "/invoices", "/clients", "/items", "/settings", "/onboarding"];
+const protectedPaths = ["/dashboard", "/invoices", "/clients", "/items", "/calendar", "/settings", "/onboarding"];
 
 export default function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;

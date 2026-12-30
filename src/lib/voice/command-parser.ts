@@ -15,10 +15,22 @@ export type VoiceAction =
   | { type: "undo" }
   | { type: "redo" }
   | { type: "toggle_proforma"; value: boolean | null }
+  | { type: "set_template"; id: string }
+  | { type: "set_field"; field: ClientField; value: string }
+  | { type: "set_due"; days: number }
+  | { type: "scroll"; to: "up" | "down" | "top" | "bottom" }
+  | { type: "theme"; mode: "dark" | "light" | "toggle" }
+  | { type: "sidebar"; collapsed: boolean | null }
   | { type: "unknown"; raw: string };
 
-/** Actions the invoice editor handles (everything except navigation and unknown). */
-export type EditorVoiceAction = Exclude<VoiceAction, { type: "navigate" } | { type: "unknown" }>;
+/** Client / bill-to fields a spoken command can set. */
+export type ClientField = "pan" | "gstin" | "contact_person" | "address" | "city" | "state" | "pincode" | "email" | "phone";
+
+/** Actions handled by the app shell (navigation, scrolling, theme, sidebar) rather than the invoice editor. */
+export type ShellVoiceAction = Extract<VoiceAction, { type: "navigate" | "scroll" | "theme" | "sidebar" | "unknown" }>;
+
+/** Actions the invoice editor handles. */
+export type EditorVoiceAction = Exclude<VoiceAction, ShellVoiceAction>;
 
 // ─── normalisation ───────────────────────────────────────────────────────────
 
@@ -85,6 +97,41 @@ const DEVANAGARI: Record<string, string> = {
   पाँच: "paanch",
   दस: "das",
   बीस: "bees",
+  ओपन: "open",
+  कैलेंडर: "calendar",
+  कैलंडर: "calendar",
+  पेमेंट्स: "payments",
+  पेमेंट: "payment",
+  प्रोफाइल: "profile",
+  ईमेल: "email",
+  अकाउंट: "account",
+  डिफॉल्ट: "defaults",
+  डिफॉल्ट्स: "defaults",
+  सेक्शन: "section",
+  टैब: "tab",
+  नीचे: "neeche",
+  ऊपर: "upar",
+  स्क्रोल: "scroll",
+  डार्क: "dark",
+  लाइट: "light",
+  मोड: "mode",
+  थीम: "theme",
+  साइडबार: "sidebar",
+  पैन: "pan",
+  जीएसटी: "gst",
+  सिटी: "city",
+  स्टेट: "state",
+  एड्रेस: "address",
+  पता: "address",
+  शहर: "city",
+  राज्य: "state",
+  फोन: "phone",
+  क्लासिक: "classic",
+  टेम्पलेट: "template",
+  कॉर्पोरेट: "corporate",
+  बंद: "band",
+  ऐड: "add",
+  एड: "add",
   पचास: "pachas",
 };
 
@@ -187,15 +234,24 @@ const NAV_TARGETS: Record<string, string> = {
   invoice: "/invoices", invoices: "/invoices", bill: "/invoices", bills: "/invoices",
   client: "/clients", clients: "/clients", customer: "/clients", customers: "/clients",
   setting: "/settings", settings: "/settings",
+  item: "/items", items: "/items",
+  calendar: "/calendar", calender: "/calendar",
+};
+/** Settings sub-tabs ("payments section"). Spoken alone or with "settings" they open that tab. */
+const TAB_TARGETS: Record<string, string> = {
+  profile: "profile", payment: "payments", payments: "payments", defaults: "defaults", default: "defaults",
+  email: "email", mail: "email", account: "account",
 };
 const NEW_WORDS = new Set(["new", "naya", "nayi", "create", "banao", "make"]);
 const NAV_FILLER = new Set([
   "mein", "me", "jao", "jaao", "open", "go", "to", "kholo", "khol", "page", "ko", "dikhao", "dikha", "show",
   "kar", "karo", "do", "le", "chalo", "chal", "the", "my", "ka", "ki", "pe", "par", "take", "mujhe", "ek", "a", "screen",
+  "section", "tab", "kholiye", "jaiye", "karen", "on", "invoice",
 ]);
 
 const TRIGGERS = new Set<string>([
   ...Object.keys(KEYWORDS), ...WEAK_ITEMS, ...Object.keys(NAV_TARGETS), ...NEW_WORDS,
+  "go", "open", "kholo", "jao", "scroll", "sidebar", "theme", "template",
 ]);
 
 // ─── clause splitting ────────────────────────────────────────────────────────
@@ -223,6 +279,119 @@ function splitClauses(tokens: string[]): string[][] {
 }
 
 // ─── clause → action ─────────────────────────────────────────────────────────
+
+// ─── shell + editor commands ─────────────────────────────────────────────────
+
+const ADD_LEAD = new Set(["add", "jodo", "jod", "item", "items"]);
+
+function parseShellCommand(core: string[]): VoiceAction | null {
+  const has = (...w: string[]) => w.some((x) => core.includes(x));
+  const rest = core.filter((t) => !NAV_FILLER.has(t));
+  if (has("sidebar")) {
+    if (has("collapse", "close", "band", "hide", "chhota", "chota", "minimize")) return { type: "sidebar", collapsed: true };
+    if (has("expand", "open", "kholo", "show", "bada", "maximize")) return { type: "sidebar", collapsed: false };
+    return { type: "sidebar", collapsed: null };
+  }
+  if (has("dark", "light", "toggle", "switch") && has("mode", "theme")) {
+    return { type: "theme", mode: has("dark") ? "dark" : has("light") ? "light" : "toggle" };
+  }
+  if (rest.length === 1 && rest[0] === "theme") return { type: "theme", mode: "toggle" };
+  if (has("scroll")) {
+    if (has("top", "start", "beginning")) return { type: "scroll", to: "top" };
+    if (has("bottom", "end", "last")) return { type: "scroll", to: "bottom" };
+    if (has("up", "upar")) return { type: "scroll", to: "up" };
+    return { type: "scroll", to: "down" };
+  }
+  const dirs = rest.filter((t) => ["neeche", "niche", "nichey", "upar", "oopar", "up", "down"].includes(t));
+  if (dirs.length === 1 && rest.length === 1) {
+    return { type: "scroll", to: ["upar", "oopar", "up"].includes(dirs[0]) ? "up" : "down" };
+  }
+  if (rest.length === 1 && (rest[0] === "top" || rest[0] === "bottom") && has("jao", "go", "to", "pe", "par")) {
+    return { type: "scroll", to: rest[0] === "top" ? "top" : "bottom" };
+  }
+  return null;
+}
+
+const FIELD_WORDS: Record<string, ClientField> = {
+  pan: "pan", pand: "pan", pend: "pan", pen: "pan", pann: "pan", paan: "pan",
+  gst: "gstin", gstin: "gstin", gstn: "gstin",
+  contact: "contact_person", contactperson: "contact_person",
+  address: "address", adress: "address", pata: "address",
+  city: "city", shehar: "city", sheher: "city",
+  state: "state",
+  pincode: "pincode", pin: "pincode", zip: "pincode", postal: "pincode",
+  email: "email", mail: "email",
+  phone: "phone", mobile: "phone",
+};
+const FIELD_LEAD = new Set([
+  "the", "is", "it", "its", "s", "hai", "ka", "ki", "ko", "mein", "me", "to", "set", "section", "number", "no", "card", "code",
+  "person", "name", "naam", "likho", "likh", "do", "kar", "karo", "died", "write", "right", "type", "enter", "equals", "equal", "id", "on", "of", "for", "that", "this", "kar", "dijiye", "dalo",
+]);
+const FIELD_TAIL = new Set(["kar", "karo", "do", "likho", "likh", "please", "hai", "kardo", "dalo"]);
+
+function fieldValue(field: ClientField, words: string[]): string {
+  switch (field) {
+    case "pan":
+    case "gstin":
+      return words.join("").replace(/[^a-z0-9]/g, "").toUpperCase();
+    case "pincode":
+      return words.join("").replace(/\D/g, "");
+    case "phone":
+      return words.join("").replace(/[^\d+]/g, "");
+    case "email":
+      return words
+        .map((w) => (w === "at" ? "@" : w === "dot" ? "." : w === "underscore" ? "_" : w === "dash" || w === "hyphen" ? "-" : w))
+        .join("")
+        .replace(/\s+/g, "");
+    default:
+      return capitalize(words.join(" ").replace(/\s+,/g, ",").replace(/,(?=\S)/g, ", ").trim());
+  }
+}
+
+const TEMPLATE_RULES: [RegExp, string][] = [
+  [/soft beauty|\brose\b/, "rose"],
+  [/modern studio|\bstudio\b/, "studio"],
+  [/minimal creative|\bcreative\b/, "creative"],
+  [/friendly bakery|\bbakery\b/, "bakery"],
+  [/soft pink|\bpink\b/, "pink_modern"],
+  [/\belegant\b/, "elegant"],
+  [/editorial lime|\blime\b/, "lime"],
+  [/dynamic/, "dynamic"],
+  [/\bcorporate\b/, "proforma-corporate"],
+  [/\bclassic\b|\bdefault\b/, "default"],
+];
+const DUE_PRESETS = [0, 7, 15, 30];
+const DUE_FILLER = new Set(["due", "date", "set", "kar", "karo", "do", "mein", "me", "ka", "payment", "terms", "net", "on", "hai", "the", "to", "days", "day", "din", "receipt", "likho", "ki"]);
+
+/** Client fields, due-date preset and template switching. Null when the clause is none of these. */
+function parseEditorCommand(tokens: string[]): VoiceAction | null {
+  const clientAt = tokens.findIndex((t) => KEYWORDS[t] === "client");
+  const joined = tokens.join(" ");
+
+  // Template ("select proforma corporate", "template rose", "classic")
+  const verb = tokens.some((t) => ["select", "switch", "use", "choose", "change", "set", "template", "apply"].includes(t));
+  const wantsTemplate = tokens.includes("template") || tokens.includes("corporate") || tokens.includes("classic") || verb;
+  if (wantsTemplate && clientAt < 0) {
+    for (const [re, id] of TEMPLATE_RULES) if (re.test(joined)) return { type: "set_template", id };
+  }
+
+  // Due date preset ("due date 15 days", "on receipt", "30 days")
+  if (tokens.includes("receipt")) return { type: "set_due", days: 0 };
+  const hasDays = tokens.some((t) => ["days", "day", "din"].includes(t));
+  if ((hasDays || tokens.includes("due") || tokens.includes("terms")) && tokens.every((t) => DUE_FILLER.has(t) || isNumberToken(t))) {
+    const n = parseNumber(tokens.filter((t) => t !== "do"));
+    if (n != null && DUE_PRESETS.includes(n)) return { type: "set_due", days: n };
+  }
+
+  // Client field ("pan ABCD", "city Gujarat")
+  const fi = tokens.findIndex((t) => t in FIELD_WORDS);
+  if (fi >= 0 && (clientAt < 0 || fi < clientAt)) {
+    const field = FIELD_WORDS[tokens[fi]];
+    const value = fieldValue(field, trim(tokens.slice(fi + 1), FIELD_LEAD, FIELD_TAIL));
+    if (value) return { type: "set_field", field, value };
+  }
+  return null;
+}
 
 const ITEM_LEAD = new Set(["mein", "me", "likh", "likho", "do", "kar", "karo", "add", "item", "items", "dalo", "jodo", "jod", "ko", "ye", "these", "new", "naya", "nayi", "ek", "a"]);
 const ITEM_TAIL = new Set(["kar", "karo", "do", "dalo", "likho", "likh", "please", "jodo", "add", "kardo"]);
@@ -264,12 +433,27 @@ function parseClause(tokens: string[]): VoiceAction {
     return { type: "navigate", path: "/invoices/new" };
   }
 
-  // Navigation: nothing but target words and fillers
-  const rest = core.filter((t) => !NAV_FILLER.has(t));
-  if (rest.length && rest.every((t) => t in NAV_TARGETS)) {
-    return { type: "navigate", path: NAV_TARGETS[rest[0]] };
+  // Scroll, theme and sidebar: whole-clause shell commands.
+  const shell = parseShellCommand(core);
+  if (shell) return shell;
+
+  // Navigation: nothing but target words and fillers. "settings" + a tab name opens that tab.
+  const navCore = core.some((t) => t === "defaults" || t === "default") ? core.filter((t) => t !== "invoice" && t !== "invoices") : core;
+  const rest = navCore.filter((t) => !NAV_FILLER.has(t));
+  if (rest.length && rest.every((t) => t in NAV_TARGETS || t in TAB_TARGETS)) {
+    const tab = rest.map((t) => TAB_TARGETS[t]).find(Boolean);
+    const plain = rest.find((t) => t in NAV_TARGETS && NAV_TARGETS[t] !== "/settings");
+    if (tab && !plain) return { type: "navigate", path: `/settings?tab=${tab}` };
+    if (!tab && plain) return { type: "navigate", path: NAV_TARGETS[plain] };
+    if (!tab) return { type: "navigate", path: NAV_TARGETS[rest[0]] };
   }
 
+  // Editor commands that don't start with a classic keyword: client fields, due date, template.
+  // Skipped for "add ..." clauses so "add email marketing" stays an item.
+  if (!ADD_LEAD.has(core[0] ?? "")) {
+    const special = parseEditorCommand(tokens);
+    if (special) return special;
+  }
   // Earliest command keyword decides
   let idx = -1;
   let kind: Kind | null = null;
@@ -337,8 +521,16 @@ export function parseCommand(text: string): VoiceAction[] {
   try {
     const tokens = tokenize(text);
     if (!tokens.length) return [];
-    return splitClauses(tokens).map(parseClause);
+    return mergeNavigation(splitClauses(tokens).map(parseClause));
   } catch {
     return [{ type: "unknown", raw: text }];
   }
+}
+
+/** "go to settings and go to payments" is one trip: drop a bare /settings that a tab navigation follows. */
+function mergeNavigation(actions: VoiceAction[]): VoiceAction[] {
+  return actions.filter((a, i) => {
+    const next = actions[i + 1];
+    return !(a.type === "navigate" && a.path === "/settings" && next?.type === "navigate" && next.path.startsWith("/settings?"));
+  });
 }
