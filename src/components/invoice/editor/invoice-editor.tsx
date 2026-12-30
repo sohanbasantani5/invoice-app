@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormProvider, useForm, useFormContext, useWatch } from "react-hook-form";
 import { toast } from "sonner";
-import { ArrowLeft, Copy, Download, FileText, Info, LayoutTemplate, MoreHorizontal, Printer, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, Download, FileText, Info, LayoutTemplate, MoreHorizontal, Printer, Redo2, RefreshCw, Trash2, Undo2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { SectionVariantContext } from "./section";
@@ -25,6 +25,15 @@ import { StatusPill } from "../status-pill";
 import { EmailButton } from "../email-button";
 import { calcDocument, formToDocument } from "@/lib/invoice/document";
 import { buildPaperModel } from "@/lib/invoice/paper-model";
+import { createDraftAutosaver } from "@/lib/invoice/draft-autosave";
+import {
+  createEditHistory,
+  HISTORY_COMMIT_MS,
+  rebaseAfterSave,
+  restoreSnapshot,
+  stable,
+  toHistorySnapshot,
+} from "@/lib/invoice/edit-history";
 import { applySellerOverride } from "@/lib/invoice/seller-override";
 import { complianceChecklist } from "@/lib/invoice/compliance";
 import { chargesTax } from "@/lib/invoice/doc-type";
@@ -66,15 +75,6 @@ function useDebounced<T>(value: T, ms: number): T {
   return v;
 }
 
-/** JSON with sorted keys, so "did anything change?" doesn't depend on key order. */
-function stable(v: unknown): string {
-  return JSON.stringify(v, (_k, x: unknown) =>
-    x && typeof x === "object" && !Array.isArray(x)
-      ? Object.fromEntries(Object.entries(x as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : 1)))
-      : x,
-  );
-}
-
 function relativeTime(at: number, now: number) {
   const s = Math.max(0, Math.round((now - at) / 1000));
   if (s < 10) return "just now";
@@ -110,6 +110,12 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
   const lastSaved = useRef(stable(initial));
   const posTouched = useRef(!!initial.place_of_supply_code && !!initial.id);
   const savingRef = useRef(false);
+
+  // Undo / redo: one in-memory stack of whole-form snapshots (never the row id).
+  const [history] = useState(() => createEditHistory(toHistorySnapshot(initial)));
+  useSyncExternalStore(history.subscribe, history.getVersion, history.getVersion); // re-render when the stack changes
+  const canUndo = history.canUndo();
+  const canRedo = history.canRedo();
 
   // eslint-disable-next-line react-hooks/refs -- compare against the last saved snapshot on every render
   const dirty = stable(values) !== lastSaved.current;
@@ -151,8 +157,9 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
       try {
         const res = await saveInvoice({ ...snapshot, id: snapshot.id ?? id }, mode, { refreshSeller });
         if (!res.ok) {
-          if (res.field === "invoice_number") setNumberError(res.error);
-          if (mode !== "autosave" || res.field === "invoice_number") toast.error(res.error);
+          if (res.field === "invoice_number") setNumberError(res.error); // shown inline under the field
+          // A background save never pops anything up; only an explicit Save / Send reports errors.
+          if (mode !== "autosave") toast.error(res.error);
           return false;
         }
         setNumberError(null);
@@ -160,10 +167,22 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
         if (!id) window.history.replaceState(null, "", `/invoices/${res.id}/edit`);
         setRefreshSeller(false);
         setId(res.id);
-        setValue("id", res.id);
-        setValue("auto_number", false);
-        setValue("invoice_number", res.invoice_number);
-        setValue("client_id", res.client_id);
+        // Write the server's values back ONLY into fields the user has not touched since this save
+        // started. A background save finishing must never overwrite what is being typed or picked now.
+        const live = getValues();
+        if (live.id !== res.id) setValue("id", res.id);
+        if (live.auto_number === snapshot.auto_number && live.auto_number !== false) setValue("auto_number", false);
+        if (live.invoice_number === snapshot.invoice_number && live.invoice_number !== res.invoice_number) setValue("invoice_number", res.invoice_number);
+        if ((live.client_id ?? null) === (snapshot.client_id ?? null) && (live.client_id ?? null) !== (res.client_id ?? null)) setValue("client_id", res.client_id);
+        // Older undo steps still carry the proposed number / unlinked client: carry the assigned ones in.
+        history.map((s) =>
+          rebaseAfterSave(s, {
+            clientIdBefore: snapshot.client_id ?? null,
+            clientIdAfter: res.client_id ?? null,
+            buyerName: snapshot.buyer?.name ?? "",
+            invoiceNumber: res.invoice_number,
+          }),
+        );
         // Anything typed while the save was in flight stays dirty.
         lastSaved.current = stable(patched);
         setStatus(res.status);
@@ -176,7 +195,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
         setSaving(false);
       }
     },
-    [getValues, id, setValue, refreshSeller],
+    [getValues, id, setValue, refreshSeller, history],
   );
 
   /** One save at a time. Autosave skips if one is running; Save / Email wait for it, then run (so a click never silently does nothing). */
@@ -195,20 +214,67 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
     [doSave],
   );
 
-  // Auto-save drafts every 5s when something changed (03 §7).
+  // Keeps the "Saved 3 min ago" label ticking.
   useEffect(() => {
-    const t = setInterval(() => {
-      setNow(Date.now());
-      const v = getValues();
-      if (stable(v) === lastSaved.current || savingRef.current) return;
-      const meaningful = !!v.buyer?.name?.trim() || v.lines.some((l) => l.name?.trim());
-      if (!meaningful) return;
-      // Sent / paid invoices are only changed by an explicit Save, never behind your back.
-      if (status !== "draft") return;
-      void save("autosave");
-    }, 5000);
+    const t = setInterval(() => setNow(Date.now()), 5000);
     return () => clearInterval(t);
-  }, [getValues, save, status]);
+  }, []);
+
+  // ─── Silent draft auto-save ────────────────────────────────────────────────
+  // Drafts only (the rules live in lib/invoice/draft-autosave): saved ~2.5s after the last edit into the
+  // same row, flushed when the tab is hidden, never for sent / paid / cancelled invoices, never for a
+  // blank new invoice. No toast, no refresh; only the status text changes.
+  const live = useRef({ save, status });
+  useEffect(() => {
+    live.current = { save, status };
+  });
+  const autosaver = useRef<ReturnType<typeof createDraftAutosaver> | null>(null);
+  useEffect(() => {
+    const a = createDraftAutosaver({
+      read: () => ({ status: live.current.status, values: getValues(), lastSaved: lastSaved.current, saving: savingRef.current }),
+      save: () => live.current.save("autosave"),
+    });
+    autosaver.current = a;
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") void a.flush();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      a.cancel();
+      autosaver.current = null;
+    };
+  }, [getValues]);
+  // Every edit (and every undo / redo, which is an edit) restarts the quiet period.
+  useEffect(() => {
+    autosaver.current?.notify();
+  }, [values, status]);
+
+  // ─── Undo / redo ───────────────────────────────────────────────────────────
+  // A burst of typing becomes one step: the form is recorded once it has been still for a moment.
+  useEffect(() => {
+    const t = setTimeout(() => history.record(toHistorySnapshot(getValues())), HISTORY_COMMIT_MS);
+    return () => clearTimeout(t);
+  }, [values, history, getValues]);
+
+  const applySnapshot = useCallback(
+    (snapshot: ReturnType<typeof toHistorySnapshot<InvoiceFormValues>> | null) => {
+      if (!snapshot) return;
+      form.reset(restoreSnapshot(snapshot, getValues()) as InvoiceFormValues);
+      // The form normalises what it is given (an unset field comes back as ""). Make what it actually
+      // became the current step, so the watcher doesn't read the difference as a new edit and wipe Redo.
+      history.settle(toHistorySnapshot(getValues()));
+    },
+    [form, getValues, history],
+  );
+  const undo = useCallback(() => {
+    history.record(toHistorySnapshot(getValues())); // commit whatever was just typed, so it is undone too
+    applySnapshot(history.undo());
+  }, [history, getValues, applySnapshot]);
+  const redo = useCallback(() => {
+    history.record(toHistorySnapshot(getValues()));
+    applySnapshot(history.redo());
+  }, [history, getValues, applySnapshot]);
 
   // ─── PDF ───────────────────────────────────────────────────────────────────
   const download = useCallback(async () => {
@@ -330,11 +396,17 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
       } else if (k === "p") {
         e.preventDefault();
         void download();
+      } else if (k === "z" || k === "y") {
+        // Dialogs and the search box keep the browser's own undo for their text.
+        if ((e.target as HTMLElement | null)?.closest?.('[role="dialog"], [cmdk-root]')) return;
+        e.preventDefault();
+        if (k === "y" || e.shiftKey) redo();
+        else undo();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [save, download]);
+  }, [save, download, undo, redo]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -378,10 +450,18 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
 
   const isProformaLike = Boolean(values.is_proforma) || values.template_id === "proforma-corporate";
 
-  const savedLabel = saving ? "Saving…" : dirty ? (id ? "Unsaved changes" : "Not saved yet") : savedAt ? `Saved · ${relativeTime(savedAt, now)}` : "";
+  const savedLabel = saving ? "Saving…" : dirty ? (id ? "Unsaved changes" : "Not saved yet") : savedAt ? `Saved ${relativeTime(savedAt, now)}` : "";
 
   const actions = (
     <div className="flex items-center gap-2">
+      <div className="flex items-center" role="group" aria-label="Undo and redo">
+        <Button variant="ghost" size="icon" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)">
+          <Undo2 aria-hidden />
+        </Button>
+        <Button variant="ghost" size="icon" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
+          <Redo2 aria-hidden />
+        </Button>
+      </div>
       <ComplianceBadge
         items={checklist}
         onOpenSection={(f) => {
