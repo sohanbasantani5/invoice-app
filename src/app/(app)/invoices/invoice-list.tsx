@@ -14,6 +14,7 @@ import dynamic from "next/dynamic";
 import type { DeletableInvoice } from "@/components/invoice/delete-invoices";
 import { changeStatus } from "@/lib/actions/invoice";
 import { booted } from "@/components/motion/boot";
+import { rowV } from "@/components/motion/primitives";
 import { effectiveStatus } from "@/lib/invoice/status";
 import { tdsState, TDS_SHORT_LABELS, type TdsState } from "@/lib/invoice/tds";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -65,10 +66,14 @@ const PayDialog = dynamic(() => import("@/components/invoice/pay-dialog").then((
 const QuickPreviewDialog = dynamic(() => import("@/components/invoice/quick-preview-dialog").then((m) => m.QuickPreviewDialog));
 
 /** Stagger 30ms when rows first mount, max 8 rows; refetches keep mounted rows still (02 §8). */
+// Rows slide in one after another (not on the very first page load, which stays as the server drew it).
 const firstLoad = (i: number) =>
-  i >= 8 || !booted()
-    ? {}
-    : { initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 }, transition: { delay: i * 0.03, duration: 0.32, ease: [0.22, 1, 0.36, 1] as const } };
+  ({
+    variants: rowV,
+    initial: booted() ? "hidden" : false,
+    animate: "show",
+    transition: { delay: Math.min(i, 12) * 0.03, duration: 0.3 },
+  }) as const;
 
 /** Drafts open straight in the editor; everything else opens the read-only view. */
 const openHref = (inv: ListInvoice) => (inv.status === "draft" ? `/invoices/${inv.id}/edit` : `/invoices/${inv.id}`);
@@ -243,7 +248,7 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
                 const state = tdsState(inv.tdsPaise, inv.status);
                 const overdue = effectiveStatus(inv.status, inv.dueDate) === "overdue";
                 return (
-                  <m.tr key={inv.id} {...firstLoad(i)} data-voice-row={inv.number} className={`border-t border-border hover:bg-surface-2/60 ${selected.has(inv.id) ? "bg-accent-soft/50" : ""}`}>
+                  <m.tr key={inv.id} {...firstLoad(i)} data-voice-row={inv.number} whileHover={{ x: 2 }} className={`border-t border-border hover:bg-surface-2/60 ${selected.has(inv.id) ? "bg-accent-soft/50" : ""}`}>
                     <td className="w-10 py-3 pl-4" data-voice-skip>{checkbox(inv)}</td>
                     <td className="px-3 py-3 font-mono text-[0.8125rem] whitespace-nowrap">
                       <Link href={openHref(inv)} data-voice-row-action="open" data-voice-label={`${i === 0 ? "Latest invoice, " : ""}row ${i + 1}: open ${inv.number}, ${inv.client}`} className="hover:text-accent hover:underline">
@@ -319,7 +324,7 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
           const state = tdsState(inv.tdsPaise, inv.status);
           const overdue = effectiveStatus(inv.status, inv.dueDate) === "overdue";
           return (
-            <m.li key={inv.id} {...firstLoad(i)} data-voice-row={inv.number} className="rounded-xl border border-border bg-surface p-3">
+            <m.li key={inv.id} {...firstLoad(i)} data-voice-row={inv.number} className="lift rounded-xl border border-border bg-surface p-3">
               <div className="flex items-start gap-2">
                 <div className="pt-1">{checkbox(inv)}</div>
                 <Link href={openHref(inv)} data-voice-row-action="open" className="min-w-0 flex-1">

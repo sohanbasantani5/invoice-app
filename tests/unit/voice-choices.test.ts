@@ -115,6 +115,7 @@ describe("rate limit message", () => {
     expect(limitMessage({ source: "groq", retryAfter: 7.2 })).toBe("Groq limit reached — wait 8s");
     expect(limitMessage({ source: "groq", retryAfter: 3600 })).toBe("Groq limit reached — wait 60 min");
     expect(limitMessage({ source: "groq" })).toBe("Groq limit reached — try again shortly");
-    expect(limitMessage({})).toContain("not Groq");
+    expect(limitMessage({ source: "cerebras" })).toContain("Cerebras limit");
+    expect(limitMessage({})).toContain("not the voice brain");
   });
 });

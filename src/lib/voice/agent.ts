@@ -14,9 +14,12 @@ import { emitVoiceAction, readVoiceContext } from "./voice-bus";
 
 export const NOT_UNDERSTOOD = "Sorry, I didn't get that. Try saying it again";
 
-/** Says where a 429 came from, so a Groq quota is never mistaken for something else. */
+const PROVIDERS: Record<string, string> = { cerebras: "Cerebras", groq: "Groq", gemini: "Gemini" };
+const providerName = (id: string) => PROVIDERS[id] ?? id;
+
+/** Says where a 429 came from, so a provider quota is never mistaken for something else. */
 export function limitMessage({ source, retryAfter }: { source?: string; retryAfter?: number }): string {
-  const who = source === "groq" ? "Groq limit reached" : "Server limit reached (not Groq)";
+  const who = source && PROVIDERS[source] ? `${PROVIDERS[source]} limit reached` : "Server limit reached (not the voice brain)";
   if (!retryAfter) return `${who} — try again shortly`;
   const s = Math.ceil(retryAfter);
   return `${who} — wait ${s > 120 ? `${Math.ceil(s / 60)} min` : `${s}s`}`;
@@ -54,13 +57,16 @@ async function askBrain(transcript: string, scan: ScreenScan): Promise<Brain> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ transcript, route: window.location.pathname + window.location.search, elements: scan.items, savedClients, items }),
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(9000),
     });
     if (res.status === 429) {
       const limit = (await res.json().catch(() => ({}))) as { source?: string; retryAfter?: number };
       return { kind: "failed", message: limitMessage(limit) };
     }
-    if (!res.ok) return { kind: "failed" };
+    if (!res.ok) {
+      const { tried } = (await res.json().catch(() => ({}))) as { tried?: string[] };
+      return { kind: "failed", message: tried?.length ? `The voice brain didn't answer (${tried.map(providerName).join(", ")}). Try again` : undefined };
+    }
     const data = (await res.json()) as { fallback?: boolean; actions?: AgentAction[]; then?: string };
     if (data.fallback) return { kind: "local" }; // no API key configured
     return data.actions?.length || data.then ? { kind: "ok", actions: data.actions ?? [], then: data.then } : { kind: "failed" };

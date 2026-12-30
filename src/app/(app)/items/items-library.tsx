@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Package, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { Rise, Row, Stagger } from "@/components/motion/primitives";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -98,16 +99,16 @@ export function ItemsLibrary({ items, canTax }: { items: ItemRow[]; canTax: bool
   }
 
   return (
-    <>
-      <div className="mb-4 flex justify-end">
+    <Stagger>
+      <Rise className="mb-4 flex justify-end">
         <Button onClick={() => setEditing("new")}>
           <Plus aria-hidden /> Add item
         </Button>
-      </div>
+      </Rise>
       {items.length === 0 ? (
         <EmptyState icon={Package} text="Items you type on invoices are saved here automatically." />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-surface">
+        <Rise className="overflow-hidden rounded-[20px] border border-border bg-surface">
           <table className="w-full text-sm">
             <thead className="bg-surface-2 text-left text-xs text-ink-3">
               <tr>
@@ -121,9 +122,9 @@ export function ItemsLibrary({ items, canTax }: { items: ItemRow[]; canTax: bool
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <Stagger as="tbody">
               {items.map((it) => (
-                <tr key={it.id} className="border-t border-border">
+                <Row as="tr" key={it.id} className="border-t border-border hover:bg-surface-2/60">
                   <td className="max-w-64 px-4 py-3">
                     <div className="truncate font-medium">{it.name}</div>
                     {it.description && <div className="truncate text-xs text-ink-3">{it.description}</div>}
@@ -143,15 +144,15 @@ export function ItemsLibrary({ items, canTax }: { items: ItemRow[]; canTax: bool
                       <Trash2 aria-hidden />
                     </Button>
                   </td>
-                </tr>
+                </Row>
               ))}
-            </tbody>
+            </Stagger>
           </table>
-        </div>
+        </Rise>
       )}
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)} title={editing === "new" ? "Add item" : "Edit item"}>
         {editing !== null && <ItemForm key={editing === "new" ? "new" : editing.id} item={editing === "new" ? null : editing} canTax={canTax} onDone={() => setEditing(null)} />}
       </Dialog>
-    </>
+    </Stagger>
   );
 }

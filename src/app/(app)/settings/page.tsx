@@ -18,6 +18,7 @@ import { getSwitcherAccountsAndProfiles } from "@/lib/profile/linked-accounts";
 import { gmailConfigured } from "@/lib/gmail/google";
 import { connectedGmail } from "@/lib/invoice/load";
 import { SettingsTabs } from "./settings-tabs";
+import { PanelSwap, Rise } from "@/components/motion/primitives";
 
 export const metadata = { title: "Settings" };
 
@@ -32,11 +33,11 @@ type Tab = (typeof TABS)[number]["id"];
 
 function Section({ title, text, children }: { title: string; text?: string; children: React.ReactNode }) {
   return (
-    <section className="border-b border-border pb-8 last:border-b-0">
+    <Rise as="section" className="rounded-[20px] border border-border bg-surface p-5 md:p-6">
       <h2 className="text-h2">{title}</h2>
       {text && <p className="mt-1 text-sm text-ink-2">{text}</p>}
       <div className="mt-6">{children}</div>
-    </section>
+    </Rise>
   );
 }
 
@@ -55,7 +56,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       <SettingsTabs tabs={TABS} active={tab} />
 
       {/* Re-mount the forms when the active profile changes so they show that profile's values. */}
-      <div key={`${activeProfile?.id ?? "none"}-${tab}`} className="panel-fade flex flex-col gap-6">
+      <PanelSwap id={`${activeProfile?.id ?? "none"}-${tab}`} className="flex flex-col gap-6">
         {tab === "profile" && (
           <>
             {allProfiles.length > 0 && (
@@ -105,8 +106,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             </Section>
           </>
         )}
-        {tab === "account" && <AccountPanel email={user.email ?? ""} />}
-      </div>
+        {tab === "account" && (
+          <Rise>
+            <AccountPanel email={user.email ?? ""} />
+          </Rise>
+        )}
+      </PanelSwap>
     </div>
   );
 }

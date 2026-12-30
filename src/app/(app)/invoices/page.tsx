@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/shell/empty-state";
 import { InvoiceList, type ListInvoice } from "./invoice-list";
 import { ExportMenu } from "./export-menu";
 import { SummaryStrip } from "./summary-strip";
+import { PillTabs } from "@/components/motion/pill-tabs";
 import { todayISO } from "@/lib/format";
 import {
   INVOICE_SORTS,
@@ -104,7 +105,18 @@ async function InvoicesBody({
 
   return (
     <>
+      <PillTabs
+        label="Filter by status"
+        layoutId="invoice-status-pill"
+        className="mb-4"
+        active={filters.status || "all"}
+        tabs={STATUS_FILTERS.map((s) => {
+          const query = filtersQuery({ ...filters, status: s.value });
+          return { id: s.value || "all", label: s.label, href: query ? `/invoices?${query}` : "/invoices" };
+        })}
+      />
       <form className="mb-5 flex flex-col gap-2" role="search">
+        <input type="hidden" name="status" value={filters.status} />
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 stroke-[1.5] text-ink-3" aria-hidden />
@@ -121,14 +133,7 @@ async function InvoicesBody({
             )}
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-2 border-t border-border pt-3 md:grid-cols-3 xl:grid-cols-6">
-          <Select name="status" defaultValue={filters.status} aria-label="Status">
-            {STATUS_FILTERS.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </Select>
+        <div className="grid grid-cols-2 gap-2 border-t border-border pt-3 md:grid-cols-3 xl:grid-cols-5">
           <Select name="client" defaultValue={filters.client} aria-label="Client">
             <option value="">All clients</option>
             {(clients ?? []).map((c) => (

@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
+import { E_OUT, Rise, Row, Stagger } from "@/components/motion/primitives";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -20,7 +22,12 @@ import {
   type CalendarKind,
 } from "@/lib/calendar/events";
 
-const EASE = [0.22, 1, 0.36, 1] as const;
+/** The month slides in from the side you are moving towards. */
+const monthV = {
+  hidden: (dir: number) => ({ opacity: 0, x: dir * 40 }),
+  show: { opacity: 1, x: 0 },
+  exit: (dir: number) => ({ opacity: 0, x: dir * -40 }),
+};
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -55,6 +62,7 @@ function EventRow({ e }: { e: CalendarEvent }) {
 export function CalendarView({ invoices, today, initialDay }: { invoices: CalendarInvoice[]; today: string; initialDay?: number }) {
   const [year, setYear] = useState(Number(today.slice(0, 4)));
   const [month, setMonth] = useState(Number(today.slice(5, 7)) - 1);
+  const [dir, setDir] = useState(1);
   const [selected, setSelected] = useState(
     () => (initialDay ? dayInMonth(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, initialDay) : null) ?? today,
   );
@@ -76,18 +84,20 @@ export function CalendarView({ invoices, today, initialDay }: { invoices: Calend
 
   const go = (delta: number) => {
     const n = shiftMonth(year, month, delta);
+    setDir(delta);
     setYear(n.year);
     setMonth(n.month);
   };
   const goToday = () => {
+    setDir(Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1 < year * 12 + month ? -1 : 1);
     setYear(Number(today.slice(0, 4)));
     setMonth(Number(today.slice(5, 7)) - 1);
     setSelected(today);
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
-      <section aria-label="Month" className="rounded-[20px] border border-white/90 bg-white p-4 shadow-[0_4px_24px_rgba(15,23,42,0.04)] md:p-5 dark:border-white/[0.06] dark:bg-surface">
+    <Stagger className="grid gap-4 lg:grid-cols-[1fr_340px]">
+      <Rise as="section" aria-label="Month" className="relative overflow-hidden rounded-[20px] border border-white/90 bg-white p-4 shadow-[0_4px_24px_rgba(15,23,42,0.04)] md:p-5 dark:border-white/[0.06] dark:bg-surface">
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <h2 className="mr-auto font-heading text-[1.25rem] font-semibold tracking-tight">
             {MONTH_NAMES[month]} {year}
@@ -119,11 +129,15 @@ export function CalendarView({ invoices, today, initialDay }: { invoices: Calend
             <span key={d}>{d}</span>
           ))}
         </div>
+        <AnimatePresence mode="popLayout" initial={false} custom={dir}>
         <m.div
           key={`${year}-${month}`}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, ease: EASE }}
+          custom={dir}
+          variants={monthV}
+          initial="hidden"
+          animate="show"
+          exit="exit"
+          transition={{ duration: 0.3, ease: E_OUT }}
           className="grid grid-cols-7 gap-px pt-1"
         >
           {weeks.flat().map((cell) => {
@@ -139,11 +153,19 @@ export function CalendarView({ invoices, today, initialDay }: { invoices: Calend
                 aria-label={`${formatDate(cell.date)}${list.length ? `, ${list.length} event${list.length === 1 ? "" : "s"}` : ""}`}
                 aria-pressed={isSel}
                 className={cn(
-                  "flex min-h-[4.5rem] flex-col items-stretch gap-1 rounded-xl p-1.5 text-left transition-colors duration-200 md:min-h-[5.75rem]",
+                  "relative flex min-h-[4.5rem] flex-col items-stretch gap-1 rounded-xl p-1.5 text-left transition-colors duration-200 md:min-h-[5.75rem]",
                   cell.inMonth ? "" : "opacity-40",
-                  isSel ? "bg-accent/[0.08] ring-1 ring-accent/40" : "hover:bg-black/[0.03] dark:hover:bg-white/[0.04]",
+                  isSel ? "" : "hover:bg-black/[0.03] dark:hover:bg-white/[0.04]",
                 )}
               >
+                {isSel && (
+                  <m.span
+                    layoutId={`cal-selected-${year}-${month}`}
+                    aria-hidden
+                    className="absolute inset-0 rounded-xl bg-accent/[0.08] ring-1 ring-accent/40"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  />
+                )}
                 <span
                   className={cn(
                     "tnum grid size-6 place-items-center rounded-full text-xs",
@@ -169,26 +191,27 @@ export function CalendarView({ invoices, today, initialDay }: { invoices: Calend
             );
           })}
         </m.div>
-      </section>
+        </AnimatePresence>
+      </Rise>
 
       <div className="flex flex-col gap-4">
-        <section aria-label="Selected day" className="rounded-[20px] border border-white/90 bg-white p-2 shadow-[0_4px_24px_rgba(15,23,42,0.04)] dark:border-white/[0.06] dark:bg-surface">
+        <Rise as="section" aria-label="Selected day" className="rounded-[20px] border border-white/90 bg-white p-2 shadow-[0_4px_24px_rgba(15,23,42,0.04)] dark:border-white/[0.06] dark:bg-surface">
           <h2 className="px-3 pt-3 pb-1 font-heading text-[1.0625rem] font-semibold tracking-tight">Selected day</h2>
           <p className="px-3 pb-2 text-caption">{formatDate(selected)}</p>
           {dayEvents.length === 0 ? (
             <p className="px-3 pt-2 pb-5 text-sm text-ink-3">Nothing on this day.</p>
           ) : (
-            <ul>
+            <Stagger as="ul" key={selected}>
               {dayEvents.map((e) => (
-                <li key={e.kind + e.invoiceId}>
+                <Row key={e.kind + e.invoiceId}>
                   <EventRow e={e} />
-                </li>
+                </Row>
               ))}
-            </ul>
+            </Stagger>
           )}
-        </section>
+        </Rise>
 
-        <section aria-label="Coming up" className="rounded-[20px] border border-white/90 bg-white p-2 shadow-[0_4px_24px_rgba(15,23,42,0.04)] dark:border-white/[0.06] dark:bg-surface">
+        <Rise as="section" aria-label="Coming up" className="rounded-[20px] border border-white/90 bg-white p-2 shadow-[0_4px_24px_rgba(15,23,42,0.04)] dark:border-white/[0.06] dark:bg-surface">
           <h2 className="flex items-center gap-2 px-3 pt-3 pb-1 font-heading text-[1.0625rem] font-semibold tracking-tight">
             <CalendarDays className="size-4 text-accent" aria-hidden /> Coming up
           </h2>
@@ -211,8 +234,8 @@ export function CalendarView({ invoices, today, initialDay }: { invoices: Calend
               ))}
             </ul>
           )}
-        </section>
+        </Rise>
       </div>
-    </div>
+    </Stagger>
   );
 }

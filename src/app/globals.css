@@ -331,14 +331,3 @@ html.lenis body {
 @media (prefers-reduced-motion: reduce) {
   .bar-rise { animation: none; }
 }
-/* Settings panel crossfade on tab change. */
-@keyframes panel-fade {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
-}
-.panel-fade {
-  animation: panel-fade 260ms var(--ease-out) both;
-}
-@media (prefers-reduced-motion: reduce) {
-  .panel-fade { animation: none; }
-}
