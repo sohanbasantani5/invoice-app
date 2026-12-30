@@ -4,13 +4,15 @@ export type CursorState = {
   x: number;
   y: number;
   message: string;
+  label: string;
+  fast: boolean;
   waiting: boolean;
   options: string[];
   ring: { x: number; y: number; width: number; height: number } | null;
   tap: number;
 };
 
-const HIDDEN: CursorState = { visible: false, x: 0, y: 0, message: "", waiting: false, options: [], ring: null, tap: 0 };
+const HIDDEN: CursorState = { visible: false, x: 0, y: 0, message: "", label: "Voice", fast: false, waiting: false, options: [], ring: null, tap: 0 };
 let state = HIDDEN;
 let timer: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Set<() => void>();
@@ -33,13 +35,15 @@ export const cursor = {
   },
   get: () => state,
   server: () => HIDDEN,
-  moveTo(rect: { left: number; top: number; width: number; height: number }, message: string) {
+  moveTo(rect: { left: number; top: number; width: number; height: number }, message: string, opts?: { label?: string; fast?: boolean }) {
     cancelTimer();
     set({
       visible: true,
       waiting: false,
       options: [],
       message,
+      label: opts?.label ?? "Voice",
+      fast: opts?.fast ?? false,
       x: rect.left + Math.min(rect.width / 2, 160),
       y: rect.top + rect.height / 2,
       ring: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
@@ -74,6 +78,6 @@ export const cursor = {
   },
   hide() {
     cancelTimer();
-    set({ visible: false, waiting: false, options: [], ring: null });
+    set({ visible: false, waiting: false, options: [], ring: null, label: "Voice", fast: false });
   },
 };
