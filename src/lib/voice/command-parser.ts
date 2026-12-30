@@ -259,7 +259,7 @@ const NEW_WORDS = new Set(["new", "naya", "nayi", "create", "banao", "make"]);
 const NAV_FILLER = new Set([
   "mein", "me", "jao", "jaao", "open", "go", "to", "kholo", "khol", "page", "ko", "dikhao", "dikha", "show",
   "kar", "karo", "do", "le", "chalo", "chal", "the", "my", "ka", "ki", "pe", "par", "take", "mujhe", "ek", "a", "screen",
-  "section", "tab", "kholiye", "jaiye", "karen", "on", "invoice",
+  "section", "tab", "kholiye", "jaiye", "karen", "on", "an",
 ]);
 
 const TRIGGERS = new Set<string>([

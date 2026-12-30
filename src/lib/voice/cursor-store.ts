@@ -1,0 +1,65 @@
+/** State of the on-screen agent cursor. A tiny external store so nothing else re-renders when it moves. */
+export type CursorState = {
+  visible: boolean;
+  x: number;
+  y: number;
+  message: string;
+  waiting: boolean;
+  options: string[];
+  ring: { x: number; y: number; width: number; height: number } | null;
+  tap: number;
+};
+
+const HIDDEN: CursorState = { visible: false, x: 0, y: 0, message: "", waiting: false, options: [], ring: null, tap: 0 };
+let state = HIDDEN;
+let timer: ReturnType<typeof setTimeout> | null = null;
+const listeners = new Set<() => void>();
+
+function set(patch: Partial<CursorState>) {
+  state = { ...state, ...patch };
+  listeners.forEach((l) => l());
+}
+function cancelTimer() {
+  if (timer) clearTimeout(timer);
+  timer = null;
+}
+
+export const cursor = {
+  subscribe(l: () => void) {
+    listeners.add(l);
+    return () => {
+      listeners.delete(l);
+    };
+  },
+  get: () => state,
+  server: () => HIDDEN,
+  moveTo(rect: { left: number; top: number; width: number; height: number }, message: string) {
+    cancelTimer();
+    set({
+      visible: true,
+      waiting: false,
+      options: [],
+      message,
+      x: rect.left + Math.min(rect.width / 2, 160),
+      y: rect.top + rect.height / 2,
+      ring: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
+    });
+  },
+  tap() {
+    set({ tap: state.tap + 1 });
+  },
+  wait(message: string, options: string[]) {
+    cancelTimer();
+    set({ visible: true, waiting: true, message, options, ring: null });
+  },
+  done(message = "Done") {
+    if (!state.visible) return;
+    cancelTimer();
+    set({ message, waiting: false, options: [], ring: null });
+    timer = setTimeout(() => set({ visible: false }), 450);
+  },
+  hide() {
+    cancelTimer();
+    set({ visible: false, waiting: false, options: [], ring: null });
+  },
+};

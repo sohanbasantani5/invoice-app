@@ -3,22 +3,50 @@
  * what context is sent, and a strict validator for whatever the model returns. Pure, no I/O.
  */
 import { normalize, type ClientField, type VoiceAction } from "./command-parser";
+import { MAX_ITEMS, type ScanItem, type ScanKind } from "./screen-scanner";
+
+/** Actions on a specific on-screen element from the latest scan. */
+export type DomAction =
+  | { type: "click"; targetId: string; waitForNext?: boolean; statusText?: string }
+  | { type: "fill"; targetId: string; value: string; statusText?: string }
+  | { type: "toggle"; targetId: string; state: "on" | "off" | "flip"; statusText?: string }
+  | { type: "select"; targetId: string; optionText: string; statusText?: string };
+export type AgentAction = VoiceAction | DomAction;
+export const isDomAction = (a: AgentAction): a is DomAction => ["click", "fill", "toggle", "select"].includes(a.type);
 
 export type IntentItem = { index: number; name: string; qty: string; rate: string };
-export type IntentRequest = { transcript: string; route: string; savedClients: string[]; items: IntentItem[] };
+export type IntentRequest = { transcript: string; route: string; savedClients: string[]; items: IntentItem[]; elements: ScanItem[] };
 
 const FAST = new Set([
   "dashboard", "dashboards", "डैशबोर्ड", "setting", "settings", "सेटिंग्स", "client", "clients", "क्लाइंट",
-  "item", "items", "आइटम्स", "invoice", "invoices", "इनवॉइस", "calendar", "कैलेंडर", "save", "सेव", "undo", "redo",
+  "item", "items", "आइटम्स", "invoice", "invoices", "the invoice", "an invoice", "इनवॉइस", "calendar", "कैलेंडर",
+  "save", "सेव", "undo", "redo", "scroll down", "scroll up", "scroll top", "scroll bottom",
 ]);
 
-/** A single exact navigation / toolbar word: handled locally, no network round trip. */
+/** An exact one or two word navigation / toolbar command: handled locally, no network round trip. */
 export function isFastPath(transcript: string): boolean {
-  const s = normalize(transcript);
-  return FAST.has(s) || FAST.has(transcript.trim().toLowerCase().replace(/[.!?।]+$/, ""));
+  const plain = transcript.trim().toLowerCase().replace(/[.!?।]+$/, "");
+  return FAST.has(plain) || FAST.has(normalize(transcript));
 }
-
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : typeof v === "number" ? String(v) : "");
+
+const KINDS = new Set<ScanKind>(["input", "textarea", "select", "switch", "checkbox", "button", "link", "tab", "combobox", "option", "day"]);
+
+function parseElement(raw: unknown): ScanItem | null {
+  const e = (raw ?? {}) as Record<string, unknown>;
+  const id = str(e.id, 8);
+  const kind = e.kind as ScanKind;
+  if (!/^e\d{1,3}$/.test(id) || !KINDS.has(kind)) return null;
+  return {
+    id,
+    kind,
+    label: str(e.label, 60),
+    ...(typeof e.value === "string" ? { value: e.value.slice(0, 40) } : {}),
+    ...(typeof e.checked === "boolean" ? { checked: e.checked } : {}),
+    ...(typeof e.expanded === "boolean" ? { expanded: e.expanded } : {}),
+    ...(Array.isArray(e.options) ? { options: e.options.slice(0, 45).map((o) => str(o, 40)) } : {}),
+  };
+}
 
 /** Trim and bound an incoming request body. Null when there is no transcript. */
 export function parseIntentRequest(body: unknown): IntentRequest | null {
@@ -28,6 +56,7 @@ export function parseIntentRequest(body: unknown): IntentRequest | null {
   return {
     transcript,
     route: str(b.route, 100),
+    elements: (Array.isArray(b.elements) ? b.elements : []).slice(0, MAX_ITEMS).map(parseElement).filter((e): e is ScanItem => e !== null),
     savedClients: (Array.isArray(b.savedClients) ? b.savedClients : []).slice(0, 200).map((c) => str(c, 100)).filter(Boolean),
     items: (Array.isArray(b.items) ? b.items : []).slice(0, 50).map((raw, index) => {
       const i = (raw ?? {}) as Record<string, unknown>;
@@ -40,17 +69,63 @@ const PATHS = new Set(["/dashboard", "/invoices", "/invoices/new", "/clients", "
   ...["profile", "payments", "defaults", "email", "account"].map((t) => `/settings?tab=${t}`)]);
 const TEMPLATE_IDS = new Set(["default", "rose", "studio", "creative", "bakery", "pink_modern", "elegant", "lime", "dynamic", "proforma-corporate"]);
 const FIELDS = new Set<ClientField>(["pan", "gstin", "contact_person", "address", "city", "state", "pincode", "email", "phone"]);
-const DELETE_OR_EDIT = /\b(delete|remove|hatao|change|update)\b|डिलीट|हटा/i;
+const DELETE_OR_EDIT = /\b(delete|remove|hatao|change|update|cut|clear)\b|डिलीट|हटा/i;
+const ASKS_ADD = /\b(add|insert|jod\w*|likh\w*|dalo|daalo)\b|जोड़|ऐड|एड|लिख|डालो/i;
+const ASKS_TOGGLE = /\b(turn|switch) (it )?(on|off)\b|\b(toggle|enable|disable)\b/i;
+/** Buttons that lose data, leave the account or send something need their verb to have been said. */
+const RISKY: [RegExp, RegExp][] = [
+  [/delete|remove|discard|disconnect/i, /delete|remove|discard|disconnect|hatao|डिलीट|हटा/i],
+  [/sign ?out|log ?out/i, /sign ?out|log ?out|साइन आउट|लॉग ?आउट/i],
+  [/cancel invoice|mark (as )?cancel/i, /cancel/i],
+  [/\bsend\b|^email$|remind/i, /send|email|mail|remind|bhej|भेज/i],
+];
+
+/** Spoken filler the model sometimes leaves at the start of a value. */
+export const cleanValue = (v: string) =>
+  v.replace(/^\s*(?:write |type )?(?:the )?(?:name of )?(?:the |a )?(?:girl|boy)\s+/i, "").replace(/^\s*(?:write|type)\s+/i, "").trim();
+
+function sanitizeDom(a: Record<string, unknown>, request: IntentRequest): DomAction | null {
+  const el = request.elements.find((e) => e.id === a.targetId);
+  if (!el) return null; // unknown or stale id
+  const targetId = el.id;
+  const statusText = str(a.statusText, 60) || undefined;
+  switch (a.type) {
+    case "click":
+      if (RISKY.some(([label, said]) => label.test(el.label) && !said.test(request.transcript))) return null;
+      return { type: "click", targetId, waitForNext: a.waitForNext === true, statusText };
+    case "fill": {
+      if (!["input", "textarea", "combobox"].includes(el.kind) || typeof a.value !== "string") return null;
+      if (ASKS_TOGGLE.test(request.transcript)) return null;
+      return { type: "fill", targetId, value: cleanValue(a.value).slice(0, 500), statusText };
+    }
+    case "toggle":
+      if (el.kind !== "switch" && el.kind !== "checkbox") return null;
+      return { type: "toggle", targetId, state: a.state === "on" || a.state === "off" ? a.state : "flip", statusText };
+    default: {
+      const optionText = str(a.optionText, 80).trim();
+      return (el.kind === "select" || el.kind === "combobox") && optionText ? { type: "select", targetId, optionText, statusText } : null;
+    }
+  }
+}
 
 const num = (v: unknown) => (typeof v === "number" || (typeof v === "string" && v.trim()) ? Number(v) : NaN);
 
-function sanitizeOne(raw: unknown, lines: number): VoiceAction | null {
+function sanitizeOne(raw: unknown, request: IntentRequest): AgentAction | null {
+  const lines = request.items.length;
   const a = (raw ?? {}) as Record<string, unknown>;
   const rowIndex = num(a.index);
   const validRow = Number.isInteger(rowIndex) && rowIndex >= 0 && rowIndex < lines;
   switch (a.type) {
-    case "navigate":
-      return typeof a.path === "string" && PATHS.has(a.path) ? { type: "navigate", path: a.path } : null;
+    case "click":
+    case "fill":
+    case "toggle":
+    case "select":
+      return sanitizeDom(a, request);
+    case "navigate": {
+      let path = str(a.to, 60) || str(a.path, 60);
+      if (path === "/settings" && a.settingsTab) path = `/settings?tab=${str(a.settingsTab, 20)}`;
+      return PATHS.has(path) ? { type: "navigate", path } : null;
+    }
     case "set_rate": {
       const rate = num(a.rate);
       if (!(rate >= 0 && rate <= 1e10)) return null;
@@ -89,7 +164,10 @@ function sanitizeOne(raw: unknown, lines: number): VoiceAction | null {
       return [0, 7, 15, 30].includes(days) ? { type: "set_due", days } : null;
     }
     case "scroll":
-      return ["up", "down", "top", "bottom"].includes(a.to as string) ? { type: "scroll", to: a.to as "up" } : null;
+{
+      const to = str(a.direction, 8) || str(a.to, 8);
+      return ["up", "down", "top", "bottom"].includes(to) ? { type: "scroll", to: to as "up" } : null;
+    }
     case "theme":
       return ["dark", "light", "toggle"].includes(a.mode as string) ? { type: "theme", mode: a.mode as "dark" } : null;
     case "sidebar":
@@ -106,13 +184,18 @@ function sanitizeOne(raw: unknown, lines: number): VoiceAction | null {
   }
 }
 
-/** Keep only well-formed actions. Edit / delete phrases can never add a line item. */
-export function sanitizeActions(output: unknown, request: IntentRequest): VoiceAction[] {
+/** Keep only well-formed actions on elements that exist. Nothing but an explicit "add" creates a line item. */
+export function sanitizeActions(output: unknown, request: IntentRequest): AgentAction[] {
   const list = (output as { actions?: unknown } | null)?.actions;
   if (!Array.isArray(list)) return [];
-  const noAdd = DELETE_OR_EDIT.test(request.transcript) && !/\badd\b/i.test(request.transcript);
+  const noAdd = DELETE_OR_EDIT.test(request.transcript) || !ASKS_ADD.test(request.transcript);
   return list
     .slice(0, 6)
-    .map((a) => sanitizeOne(a, request.items.length))
-    .filter((a): a is VoiceAction => a !== null && !(noAdd && a.type === "add_items"));
+    .map((a) => sanitizeOne(a, request))
+    .filter((a): a is AgentAction => a !== null && !(noAdd && a.type === "add_items"));
+}
+
+/** The rest of a chained command, to run after navigating. */
+export function chainedRest(output: unknown): string | undefined {
+  return str((output as { then?: unknown } | null)?.then, 300).trim() || undefined;
 }

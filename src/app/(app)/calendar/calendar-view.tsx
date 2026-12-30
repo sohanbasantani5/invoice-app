@@ -134,6 +134,7 @@ export function CalendarView({ invoices, today, initialDay }: { invoices: Calend
               <button
                 key={cell.date}
                 type="button"
+                data-date={cell.date}
                 onClick={() => setSelected(cell.date)}
                 aria-label={`${formatDate(cell.date)}${list.length ? `, ${list.length} event${list.length === 1 ? "" : "s"}` : ""}`}
                 aria-pressed={isSel}

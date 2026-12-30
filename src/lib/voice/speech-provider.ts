@@ -195,7 +195,4 @@ export class WebSpeechProvider implements SpeechProvider {
   }
 }
 
-/** The single place to swap the speech engine (Phase 2: Deepgram / Groq). */
-export function createSpeechProvider(): SpeechProvider {
-  return new WebSpeechProvider();
-}
+// The engine is chosen in fallback-provider.ts (createSpeechProvider).

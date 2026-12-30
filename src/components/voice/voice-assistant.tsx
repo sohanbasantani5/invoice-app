@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { Mic, MicOff, Square } from "lucide-react";
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
-import { parseCommand, type ShellVoiceAction, type VoiceAction } from "@/lib/voice/command-parser";
-import { isFastPath } from "@/lib/voice/intent";
-import { createSpeechProvider, UNSUPPORTED_MESSAGE, type SpeechProvider, type VoiceLanguage } from "@/lib/voice/speech-provider";
-import { emitVoiceAction, readVoiceContext } from "@/lib/voice/voice-bus";
+import type { ShellVoiceAction } from "@/lib/voice/command-parser";
+import { VoiceAgent } from "@/lib/voice/agent";
+import { createSpeechProvider } from "@/lib/voice/fallback-provider";
+import { UNSUPPORTED_MESSAGE, type SpeechProvider, type VoiceLanguage } from "@/lib/voice/speech-provider";
+import { readVoiceContext } from "@/lib/voice/voice-bus";
 import { scrollPage } from "@/lib/voice/scroll";
 import { getSidebarCollapsed, setSidebarCollapsed } from "@/components/shell/sidebar-state";
 
@@ -28,29 +29,6 @@ const TAB_LABEL: Record<string, string> = {
   email: "Email",
   account: "Account",
 };
-const NEEDS_EDITOR = "Open an invoice first";
-
-function formatMs(ms: number) {
-  return ms < 1 ? "<1ms" : `${Math.round(ms)}ms`;
-}
-
-/** Ask the intent brain; null means "use the local parser" (no key, offline, slow or nothing understood). */
-async function askBrain(transcript: string): Promise<VoiceAction[] | null> {
-  try {
-    const res = await fetch("/api/voice/intent", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ transcript, route: window.location.pathname, ...readVoiceContext() }),
-      signal: AbortSignal.timeout(4500),
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { fallback?: boolean; actions?: VoiceAction[] };
-    return !data.fallback && data.actions?.length ? data.actions : null;
-  } catch {
-    return null;
-  }
-}
-
 function navLabel(path: string): string {
   const [base, query] = path.split("?");
   const tab = query ? new URLSearchParams(query).get("tab") : null;
@@ -108,41 +86,50 @@ export function VoiceAssistant() {
     [router],
   );
 
+  const agentRef = useRef<VoiceAgent | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    const agent = new VoiceAgent({ shell: run, push: (path) => router.push(path), thinking: () => setText("Thinking…") });
+    agentRef.current = agent;
+    return () => agent.reset();
+  }, [run, router]);
+
   // Commands run one after another, in the order they were spoken, even when one waits for the network.
   const queue = useRef<Promise<void>>(Promise.resolve());
   const handleFinal = useCallback(
     (spoken: string) => {
-      queue.current = queue.current.then(async () => {
-        const t0 = performance.now();
-        setText(spoken);
-        const actions = (isFastPath(spoken) ? null : await askBrain(spoken)) ?? parseCommand(spoken);
-        const ms = performance.now() - t0;
-        if (!actions.length) return;
-        const parts = actions.map((a) => {
-          if (a.type === "navigate" || a.type === "scroll" || a.type === "theme" || a.type === "sidebar" || a.type === "unknown") return run(a);
-          const result = emitVoiceAction(a);
-          if (result?.message) return result.message;
-          if (a.type === "select_calendar_date") {
-            router.push(`/calendar?day=${a.day}`);
-            return `Calendar, day ${a.day}`;
-          }
-          return NEEDS_EDITOR;
+      queue.current = queue.current
+        .then(async () => {
+          const agent = agentRef.current;
+          if (!agent) return;
+          setText(spoken);
+          const message = await agent.handle(spoken);
+          setWaiting(agent.isWaiting);
+          setText("");
+          flash(setBadge, badgeTimer, message, 3500);
+        })
+        .catch(() => {
+          agentRef.current?.reset();
+          flash(setHint, hintTimer, "That command failed", 3000);
         });
-        flash(setBadge, badgeTimer, `${parts.join(" · ")} · ${formatMs(ms)}`, 3500);
-      }).catch(() => flash(setHint, hintTimer, "That command failed", 3000));
     },
-    [run, flash, router],
+    [flash],
   );
   useEffect(() => {
-    const p = createSpeechProvider();
+    const p = createSpeechProvider(() => readVoiceContext().savedClients);
     providerRef.current = p;
     p.onInterim((t) => setText(t));
     p.onFinal((t) => handleFinal(t));
     p.onError((m) => flash(setHint, hintTimer, m, 3000));
+    p.onNotice((m) => flash(setHint, hintTimer, m, 3000));
     p.onStateChange((s) => {
       setListening(s !== "idle");
       setMuted(s === "paused");
       if (s !== "listening") setText("");
+      if (s === "idle") {
+        agentRef.current?.reset();
+        setWaiting(false);
+      }
     });
     return () => p.stop();
   }, [handleFinal, flash]);
@@ -174,7 +161,7 @@ export function VoiceAssistant() {
     providerRef.current?.setLanguage(next);
   };
 
-  const label = muted ? "Muted" : text || badge || "Listening…";
+  const label = muted ? "Muted" : text || (waiting ? "Waiting — say an option" : badge) || "Listening…";
 
   return (
     <div className="pointer-events-none fixed top-0.5 left-1/2 z-50 -translate-x-1/2" data-voice-assistant>
