@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { configuredAttempts, runChain } from "@/lib/voice/providers";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { configuredAttempts, resetCooldowns, runChain } from "@/lib/voice/providers";
 
 const ENV = { CEREBRAS_API_KEY: "c", GROQ_API_KEY: "g", GEMINI_API_KEY: "m" };
 const openAi = (content: string) => new Response(JSON.stringify({ choices: [{ message: { content } }] }));
 const limited = () => new Response("{}", { status: 429, headers: { "retry-after": "5" } });
 
+beforeEach(resetCooldowns);
 afterEach(() => vi.unstubAllGlobals());
 
 describe("intent provider chain", () => {

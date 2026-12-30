@@ -6,6 +6,8 @@ import { X } from "lucide-react";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { Field, Input, Select, Switch } from "@/components/ui/field";
 import { Section } from "./section";
+import { ClientPills } from "./client-pills";
+import { BILL_TO_EXPAND_EVENT } from "@/lib/voice/section-events";
 import type { InvoiceFormValues } from "@/lib/validation/invoice";
 import type { ClientRow } from "@/types/database";
 import { buyerFormFromClient } from "@/lib/invoice/document";
@@ -22,9 +24,9 @@ const CLIENT_TYPES = [
   { value: "overseas", label: "Overseas" },
 ] as const;
 
-type BillToView = "auto" | "summary" | "form" | "edit" | "change";
+type BillToView = "auto" | "summary" | "form" | "edit" | "change" | "slim";
 
-export const BILL_TO_EXPAND_EVENT = "invoice:expand-bill-to";
+export { BILL_TO_EXPAND_EVENT };
 
 export function BillTo({
   clients,
@@ -46,7 +48,7 @@ export function BillTo({
     const existing = getValues("id") || getValues("client_id");
     return Boolean(existing && getValues("buyer.name")?.trim());
   });
-  const [view, setView] = useState<BillToView>(initialHasClient ? "auto" : "form");
+  const [view, setView] = useState<BillToView>(initialHasClient ? "auto" : clients.length > 0 ? "slim" : "form");
   const previousClientId = useRef(clientId);
   const blur = (k: string) => () => setTouched((t) => ({ ...t, [k]: true }));
 
@@ -58,10 +60,12 @@ export function BillTo({
 
   // A client created from the new-client form becomes a saved client after the first save.
   useEffect(() => {
-    if (clientId && !previousClientId.current && (view === "form" || view === "change")) setView("summary");
+    if (clientId && !previousClientId.current && (view === "form" || view === "change" || view === "slim")) setView("summary");
     previousClientId.current = clientId;
   }, [clientId, view]);
 
+  // A name typed (or spoken) while the slim box is showing shows the form instead, so it can be seen.
+  const slim = view === "slim" && !buyer?.name?.trim();
   const showingSummary = view === "summary" || (view === "auto" && initialHasClient);
 
   const options = useMemo<ComboOption<ClientRow>[]>(
@@ -141,12 +145,16 @@ export function BillTo({
   ].filter(Boolean);
   const summaryContact = [buyer?.email, buyer?.phone].filter(Boolean);
 
-  const headerAction = showingSummary ? (
+  const headerAction = slim ? (
+    <button type="button" onClick={() => setView("form")} data-voice-label="Edit client details" className="text-xs font-medium text-accent hover:underline">
+      Edit
+    </button>
+  ) : showingSummary ? (
     <div className="flex items-center gap-3">
-      <button type="button" onClick={() => setView("edit")} className="text-xs font-medium text-accent hover:underline">
+      <button type="button" onClick={() => setView("edit")} data-voice-label="Edit client details" className="text-xs font-medium text-accent hover:underline">
         Edit
       </button>
-      <button type="button" onClick={changeClient} className="text-xs font-medium text-ink-2 hover:text-ink hover:underline">
+      <button type="button" onClick={changeClient} data-voice-label="Change client" className="text-xs font-medium text-ink-2 hover:text-ink hover:underline">
         Change
       </button>
     </div>
@@ -157,8 +165,12 @@ export function BillTo({
   ) : null;
 
   return (
+    <>
+      <ClientPills clients={clients} activeId={clientId ?? null} onPick={(c) => pick(c)} onNew={changeClient} />
     <Section id="bill-to" title="Bill to" summary={buyer?.name || "No client yet"} action={headerAction}>
-      {showingSummary ? (
+      {slim ? (
+        <p className="rounded-xl border border-dashed border-border px-4 py-3 text-sm text-ink-3">Pick a saved client above, or press Edit to type a new one.</p>
+      ) : showingSummary ? (
         <div className="rounded-xl border border-border bg-surface-2/40 px-4 py-3">
           <div className="font-semibold text-ink">{buyer?.name || "Client name"}</div>
           {summaryAddress.length > 0 && <div className="mt-1 text-sm text-ink-2">{summaryAddress.join(", ")}</div>}
@@ -318,5 +330,6 @@ export function BillTo({
       </div>
       )}
     </Section>
+    </>
   );
 }

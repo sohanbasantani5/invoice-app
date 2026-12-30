@@ -160,9 +160,9 @@ describe("speech", () => {
     const block = (v: number) => new Float32Array(4800).fill(v); // 100 ms
     for (let i = 0; i < 20; i++) seg.push(block(0));
     for (let i = 0; i < 5; i++) seg.push(block(0.2));
-    for (let i = 0; i < 8; i++) seg.push(block(0));
+    for (let i = 0; i < 11; i++) seg.push(block(0));
     expect(out).toHaveLength(1);
-    expect(out[0].length / 48000).toBeLessThan(1.7);
+    expect(out[0].length / 48000).toBeLessThan(2.4);
     expect(new DataView(encodeWav(out[0], 48000)).getUint32(24, true)).toBe(16000);
   });
   it("switches to browser speech when Deepgram fails", () => {

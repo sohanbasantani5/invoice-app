@@ -1,6 +1,7 @@
 /** Splits a microphone stream into utterances by loudness, and encodes them as 16 kHz WAV. Pure. */
 export const TARGET_RATE = 16000;
-const SILENCE_END_MS = 550;
+/** Quiet this long ends an utterance, so a short pause mid-sentence doesn't cut a command in half. */
+export const SILENCE_END_MS = 1000;
 const PREROLL_MS = 300;
 const MIN_VOICE_MS = 200;
 const MAX_MS = 15000;

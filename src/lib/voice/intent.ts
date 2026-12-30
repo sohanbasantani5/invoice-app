@@ -3,6 +3,7 @@
  * what context is sent, and a strict validator for whatever the model returns. Pure, no I/O.
  */
 import { normalize, type ClientField, type VoiceAction } from "./command-parser";
+import { isLabelOnlyValue } from "./fields";
 import { MAX_ITEMS, type ScanItem, type ScanKind } from "./screen-scanner";
 
 /** Actions on a specific on-screen element from the latest scan. */
@@ -102,11 +103,15 @@ function sanitizeDom(a: Record<string, unknown>, request: IntentRequest): DomAct
   const statusText = str(a.statusText, 60) || undefined;
   switch (a.type) {
     case "click":
+      // The Save button is only pressed when the person said save.
+      if (/^save\b/i.test(el.label.trim()) && !/\bsave\b|सेव/i.test(request.transcript)) return null;
       if (RISKY.some(([label, said]) => label.test(el.label) && !said.test(request.transcript))) return null;
       return { type: "click", targetId, waitForNext: a.waitForNext === true, statusText };
     case "fill": {
       if (!["input", "textarea", "combobox"].includes(el.kind) || typeof a.value !== "string") return null;
       if (ASKS_TOGGLE.test(request.transcript)) return null;
+      // "type", "client type"… name a field; they must never end up typed into the client's name.
+      if (CLIENT_LABEL.test(el.label) && isLabelOnlyValue(a.value)) return null;
       return { type: "fill", targetId, value: cleanValue(a.value).slice(0, 500), statusText };
     }
     case "toggle":

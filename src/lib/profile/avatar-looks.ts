@@ -21,3 +21,21 @@ export const AVATAR_LOOKS = [
 export function avatarName(index: number): string {
   return `Avatar ${index + 1} — ${AVATAR_LOOKS[index]?.look ?? ""}`.trim();
 }
+
+const TINTS = [
+  { dot: "#379CF0", soft: "#E6F4FF" },
+  { dot: "#2FC488", soft: "#E3F8EE" },
+  { dot: "#FF8872", soft: "#FFEEE8" },
+  { dot: "#9F85EE", soft: "#F0EBFF" },
+  { dot: "#FF86B0", soft: "#FFE8F1" },
+  { dot: "#FFA21F", soft: "#FFF3DC" },
+  { dot: "#12BFDD", soft: "#DDF8FD" },
+  { dot: "#93DB22", soft: "#F1FBD9" },
+] as const;
+
+/** A steady colour for a client (the same client always gets the same one). */
+export function clientTint(id: string): { dot: string; soft: string } {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619) >>> 0;
+  return TINTS[h % TINTS.length];
+}

@@ -3,6 +3,9 @@ import { parseCommand, type ShellVoiceAction, type VoiceAction } from "./command
 import { cursor } from "./cursor-store";
 import { avatarName } from "@/lib/profile/avatar-looks";
 import { matchAvatar } from "./avatar-match";
+import { BILL_TO_EXPAND_EVENT } from "./section-events";
+import { FIELDS, type SectionId } from "./fields";
+import { matchOption } from "./option-match";
 import { nameSimilarity } from "./editor-actions";
 import { scrollableLayer, scrollPage } from "./scroll";
 import { ordinalOf } from "./ordinals";
@@ -110,6 +113,15 @@ async function routeReady(path: string) {
   await sleep(300);
 }
 
+/** Words that point into a section which may be collapsed. */
+const SECTION_HINTS: { id: "bill-to" | "tax" | "payment" | "notes" | "ship"; words: RegExp }[] = [
+  { id: "bill-to", words: /client (type|details?|email|phone)|contact person|gstin|\bpan\b|\baddress\b|\bcity\b|pin ?code|\bstate\b|\bcountry\b/ },
+  { id: "tax", words: /place of supply|round ?off|reverse charge|\breference\b|\btds\b|\bcgst\b|\bigst\b/ },
+  { id: "payment", words: /\bbank\b|\bupi\b|signature/ },
+  { id: "notes", words: /\bnotes?\b|\bterms\b/ },
+  { id: "ship", words: /deliver|shipping|ship to/ },
+];
+
 export class VoiceAgent {
   private waiting: Waiting | null = null;
   private edited: HTMLElement | null = null;
@@ -119,6 +131,8 @@ export class VoiceAgent {
   /** Whether a dialog was open when the question was asked: opening or closing one makes it stale. */
   private askedUnderDialog = false;
   private lastScrollAt = 0;
+  /** The toggle voice touched last, so "the one below" has something to be below. */
+  private lastSwitch: HTMLElement | null = null;
 
   constructor(private readonly host: AgentHost) {}
 
@@ -247,6 +261,10 @@ export class VoiceAgent {
     }
     if (isFastPath(spoken)) return this.run(parseCommand(spoken), null);
 
+    const named = await this.pillFor(spoken);
+    if (named !== null) return named;
+    await this.expandFor(spoken);
+
     const scan = scanScreen();
     this.host.thinking();
     const brain = await askBrain(spoken, scan);
@@ -287,6 +305,55 @@ export class VoiceAgent {
     return message;
   }
 
+  /** Open a collapsed section (Bill to, or one of the pills under the items) so its controls can be used. */
+  private async reveal(section: SectionId | "payment" | "notes" | "ship", ready: string): Promise<HTMLElement | null> {
+    const there = () => targets.find(ready);
+    if (there()) return there();
+    if (section === "bill-to") {
+      const edit = targets.findAll("#bill-to button").find((b) => /^edit$/i.test((b.textContent ?? "").trim()));
+      if (edit) await this.click(edit, "Opening client details");
+      else document.dispatchEvent(new Event(BILL_TO_EXPAND_EVENT));
+    } else {
+      const pill = targets.panelPill(section);
+      if (!pill) return null;
+      if (pill.getAttribute("aria-expanded") !== "true") await this.click(pill, `Opening ${pill.getAttribute("data-voice-label") ?? "section"}`);
+    }
+    return waitFor(there, 2000);
+  }
+
+  /** Before the brain looks at the screen: open any collapsed section the sentence is about. */
+  private async expandFor(spoken: string) {
+    const s = plain(spoken);
+    for (const hint of SECTION_HINTS) {
+      if (!hint.words.test(s)) continue;
+      if (hint.id === "bill-to") {
+        if (document.getElementById("bill-to") && !targets.find("#buyer-name")) await this.reveal("bill-to", "#buyer-name");
+      } else if (targets.panelPill(hint.id)?.getAttribute("aria-expanded") === "false") {
+        await this.reveal(hint.id, `[data-voice-panel="${hint.id}"][aria-expanded="true"]`);
+        await sleep(350); // the panel slides open
+      }
+    }
+  }
+
+  /** A client named on its own ("Pragya", "select Pragya", "the Pragya client"): zero AI. */
+  private async pillFor(spoken: string): Promise<string | null> {
+    const scope = (topDialog() ?? document) as Document | HTMLElement;
+    const pills = [...scope.querySelectorAll<HTMLElement>("[data-voice-client-pill]")].filter((el) => !!el.getAttribute("data-voice-client-name"));
+    if (!pills.length) return null;
+    const said = plain(spoken).replace(/\b(select|choose|pick|use|the|client|customer|party|for|bill to|ko|chuno|wala|please)\b/g, " ").replace(/\s+/g, " ").trim();
+    if (!said || said.split(" ").length > 4) return null;
+    const names = pills.map((p) => p.getAttribute("data-voice-client-name") ?? "");
+    const norm = (n: string) => plain(n);
+    let hit = names.flatMap((n, i) => (norm(n) === said ? [i] : []));
+    if (hit.length !== 1) hit = names.flatMap((n, i) => (said.length >= 3 && (norm(n).startsWith(said) || norm(n).split(" ").includes(said)) ? [i] : []));
+    if (hit.length !== 1) {
+      const scored = names.map((n, i) => ({ i, s: nameSimilarity(said, n) })).sort((a, b) => b.s - a.s);
+      if (scored[0].s >= 0.85 && (!scored[1] || scored[0].s - scored[1].s >= 0.1)) hit = [scored[0].i];
+    }
+    if (hit.length !== 1) return null;
+    return this.click(pills[hit[0]], `Choosing ${names[hit[0]]}`);
+  }
+
   private async click(el: HTMLElement, message: string) {
     await pointAt(el, message);
     el.click();
@@ -306,6 +373,55 @@ export class VoiceAgent {
         // On the invoice list "download PDF" means the newest invoice's preview.
         if (c.actions[0]?.type === "download" && window.location.pathname === "/invoices" && !topDialog()) return this.local({ kind: "rowDownload", position: 1, ref: null });
         return this.run(c.actions, null);
+      case "clientDetails": {
+        const input = await this.reveal("bill-to", "#buyer-name");
+        if (!input) return null;
+        const message = "What client detail do you want to change?";
+        cursor.hold(message);
+        return message;
+      }
+      case "allClients": {
+        const button = targets.find("[data-voice-all-clients]");
+        return button ? this.click(button, "Opening all clients") : this.local({ kind: "clientPicker" });
+      }
+      case "field": {
+        const def = FIELDS.find((f) => f.key === c.field)!;
+        const row = Math.max(this.row(), 0);
+        // Fields in a collapsed section open it first; the rest are always on screen.
+        const found = def.section ? await this.reveal(def.section, def.selector(row)) : targets.find(def.selector(row));
+        if (!found) return null;
+        if (def.kind === "input") {
+          await pointAt(found, `Opening ${def.label}`);
+          found.focus();
+          cursor.done(def.label);
+          return `${def.label}: say what to put here`;
+        }
+        if (c.value) {
+          const texts = found.tagName === "SELECT" ? [...(found as HTMLSelectElement).options].map((o) => (o.textContent ?? "").trim()) : [];
+          if (found.tagName !== "SELECT" || matchOption(c.value, texts) >= 0) {
+            const out = await executeDomAction({ type: "select", targetId: "", optionText: c.value }, found);
+            this.edited = out.edited ?? this.edited;
+            cursor.done(out.message);
+            return out.message;
+          }
+        }
+        const out = await executeDomAction({ type: "click", targetId: "", waitForNext: true }, found);
+        if (out.waiting) this.startWaiting(out.waiting);
+        return out.message;
+      }
+      case "relSwitch": {
+        const all = targets.findAll('input[role="switch"], [data-voice-kind="toggle_switch"]');
+        const base = this.lastSwitch?.isConnected ? this.lastSwitch : null;
+        const at = base ? all.indexOf(base) : -1;
+        if (at < 0) return "Which toggle? Turn one on or off first, then say “the one below”";
+        const next = all[at + c.dir];
+        if (!next) return c.dir > 0 ? "There's no toggle below that one" : "There's no toggle above that one";
+        const out = await executeDomAction({ type: "toggle", targetId: "", state: c.on === null ? "flip" : c.on ? "on" : "off" }, next);
+        this.lastSwitch = next;
+        this.edited = next;
+        cursor.done(out.message);
+        return out.message;
+      }
       case "scrollMore": {
         const open = scrollableLayer();
         if (!open && Date.now() - this.lastScrollAt > 15000) return "More of what? Say “scroll down” to move the page";
@@ -408,6 +524,7 @@ export class VoiceAgent {
         if (!el) return null;
         const out = await executeDomAction({ type: "toggle", targetId: "", state: c.on ? "on" : "off" }, el);
         this.edited = el;
+        this.lastSwitch = el;
         cursor.done(out.message);
         return this.withHint(out.message);
       }
@@ -497,6 +614,7 @@ export class VoiceAgent {
         if (!el || navigated) continue; // ids from the old page are stale
         const out = await executeDomAction(a, el);
         this.edited = out.edited ?? this.edited;
+        if (a.type === "toggle") this.lastSwitch = el;
         if (out.waiting) {
           this.startWaiting(out.waiting);
           return out.message;

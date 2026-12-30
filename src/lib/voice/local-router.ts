@@ -2,6 +2,7 @@
 import { parseCommand, type VoiceAction } from "./command-parser";
 import { ORDINAL_PATTERN, ordinalOf, plain } from "./ordinals";
 import { ALL_AVATAR_WORDS, matchAvatar } from "./avatar-match";
+import { FIELDS, isLabelOnlyValue, type FieldKey } from "./fields";
 import { matchTemplate } from "./template-tags";
 
 export type PanelId = "payment" | "tax" | "notes" | "ship" | "templates";
@@ -26,7 +27,11 @@ export type LocalCommand =
   | { kind: "clientPicker" }
   | { kind: "avatar"; query: string; bare: boolean }
   | { kind: "upload"; what: "logo" | "signature" }
-  | { kind: "rowDownload"; position: number | null; ref: string | null };
+  | { kind: "rowDownload"; position: number | null; ref: string | null }
+  | { kind: "clientDetails" }
+  | { kind: "allClients" }
+  | { kind: "field"; field: FieldKey; value: string | null }
+  | { kind: "relSwitch"; dir: 1 | -1; on: boolean | null };
 
 const PANEL_WORDS: Record<PanelId, string[]> = {
   payment: ["bank", "upi", "signature"],
@@ -55,9 +60,30 @@ export function routeLocal(spoken: string): LocalCommand | null {
   if (/^(more|a bit more|a little more|little bit more|bit more|little more|scroll more|keep scrolling|down more)$/.test(s)) return { kind: "scrollMore", dir: "down" };
   if (/^(more up|up more|scroll up more|a bit more up)$/.test(s)) return { kind: "scrollMore", dir: "up" };
 
+  // The toggle next to the last one: "turn off the toggle below", "next toggle", "the one above".
+  const rel = /^(turn on|turn off|switch on|switch off|enable|disable|toggle|flip)(?: the)?(?: (?:toggle|switch|one|checkbox))?(?: (below|next|above|previous|following|upper))(?: one)?(?: (on|off))?$/.exec(s) ?? /^(?:the )?(?:(?:toggle|switch|one) )?(below|next|above|previous)(?: toggle| switch| one)?(?: (on|off))?$/.exec(s);
+  if (rel) {
+    const verbFirst = /^(turn|switch|enable|disable|toggle|flip)/.test(s);
+    const word = verbFirst ? rel[2] : rel[1];
+    const say = verbFirst ? (rel[3] ?? (/(turn off|switch off|disable)/.test(rel[1]) ? "off" : /(turn on|switch on|enable)/.test(rel[1]) ? "on" : null)) : (rel[2] ?? null);
+    return { kind: "relSwitch", dir: /above|previous|upper/.test(word) ? -1 : 1, on: say === null ? null : say === "on" };
+  }
+
+  // Client section: details, the all-clients list, and named dropdowns (never the client's name).
+  if (/^(?:(?:change|edit|update)(?: the)? client (?:details|info|information)|edit(?: the)? client)$/.test(s)) return { kind: "clientDetails" };
+  if (/^(?:show |open |see )?(?:me )?(?:the )?all (?:my )?(?:saved )?clients(?: list)?$/.test(s)) return { kind: "allClients" };
+  const names = FIELDS.flatMap((f) => f.names).sort((a, b) => b.length - a.length).join("|");
+  const field = new RegExp(`^(?:(?:change|select|choose|set|edit|open|show|update|pick)(?: the| a| my)? )?(${names})(?:(?: to| as| is)? (.+))?$`).exec(s);
+  if (field) {
+    const def = FIELDS.find((f) => f.names.includes(field[1]))!;
+    const value = field[2]?.trim() || null;
+    // Typing into plain fields is left to the brain; dropdowns can be chosen or opened right here.
+    if (def.kind === "select" || !value) return { kind: "field", field: def.key, value };
+  }
+
   // Typing a name of your own, or picking a saved client.
   const named = /^(?:write|type|put|enter|set|change|update)(?: the)? (?:client|customer|company|bill to)(?: name)?(?: to| as| is)? (.+)$/i.exec(spoken.trim().replace(/[.!?।]+$/, ""));
-  if (named && !/^(name|details|info|from .*)$/i.test(named[1].trim())) {
+  if (named && !/^(name|details|info|from .*)$/i.test(named[1].trim()) && !isLabelOnlyValue(named[1])) {
     const words = named[1].replace(/\s+(please|karo|kar do)$/i, "").trim().split(/\s+/);
     return { kind: "clientName", value: words.map((w) => (w === w.toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w)).join(" ") };
   }
