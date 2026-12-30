@@ -50,6 +50,7 @@ export function Combobox<T>({
   className,
   inputClassName,
   ariaLabel,
+  voiceLabel,
   onKeyDown,
   onBlur,
 }: {
@@ -64,6 +65,7 @@ export function Combobox<T>({
   className?: string;
   inputClassName?: string;
   ariaLabel?: string;
+  voiceLabel?: string;
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   onBlur?: () => void;
 }) {
@@ -92,6 +94,7 @@ export function Combobox<T>({
         id={id}
         role="combobox"
         aria-label={ariaLabel}
+        data-voice-label={voiceLabel}
         aria-expanded={visible}
         aria-controls={listId}
         aria-autocomplete="list"

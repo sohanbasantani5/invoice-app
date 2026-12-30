@@ -8,6 +8,7 @@ import { peekInvoiceSequence } from "@/lib/profile/active-profile";
 import type { BusinessProfileRow } from "@/lib/profile/mapping";
 import { isAvatarRef } from "@/lib/profile/avatar-ref";
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the data client's query builder is untyped here
 type DB = any;
 
 /**
@@ -50,9 +51,9 @@ export async function proposedNumber(
   return formatInvoiceNumber(profile?.invoice_prefix ?? "INV", fy, next);
 }
 
-/** Clients A→Z and the item library ordered for autocomplete (use_count, then recency). */
+/** Clients (most recently invoiced first, then A→Z) and the item library ordered for autocomplete (use_count, then recency). */
 export async function editorLists(supabase: DB) {
-  const [{ data: clients }, { data: items }] = await Promise.all([
+  const [{ data: clients }, { data: items }, { data: recent }] = await Promise.all([
     supabase.from("clients").select("*").order("name"),
     supabase
       .from("items")
@@ -60,8 +61,12 @@ export async function editorLists(supabase: DB) {
       .order("use_count", { ascending: false })
       .order("last_used_at", { ascending: false, nullsFirst: false })
       .limit(500),
+    supabase.from("invoices").select("client_id").not("client_id", "is", null).order("created_at", { ascending: false }).limit(300),
   ]);
-  return { clients: clients ?? [], items: items ?? [] };
+  const rank = new Map<string, number>();
+  for (const r of (recent ?? []) as { client_id: string }[]) if (!rank.has(r.client_id)) rank.set(r.client_id, rank.size);
+  const byRecent = [...(clients ?? [])].sort((a: { id: string; name: string }, b: { id: string; name: string }) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9) || a.name.localeCompare(b.name));
+  return { clients: byRecent, items: items ?? [] };
 }
 
 /** The method on the most recent payment, so "Paid" defaults to what the user last used. */

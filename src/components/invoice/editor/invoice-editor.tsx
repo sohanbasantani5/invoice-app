@@ -23,9 +23,12 @@ import { ScaledPaper } from "../preview/scaled-paper";
 import { qrDataUrl, useQr } from "../preview/use-assets";
 import { StatusPill } from "../status-pill";
 import { EmailButton } from "../email-button";
-import { calcDocument, formToDocument } from "@/lib/invoice/document";
+import { buyerFormFromClient, calcDocument, emptyLine, formToDocument } from "@/lib/invoice/document";
+import { useVoiceActions, useVoiceContext } from "@/lib/voice/use-voice-actions";
+import { BUYER_FIELD, applyAddItems, findStateCode, matchClient, pickTargetLine, toInputNumber } from "@/lib/voice/editor-actions";
 import { buildPaperModel } from "@/lib/invoice/paper-model";
 import { createDraftAutosaver } from "@/lib/invoice/draft-autosave";
+import { addDaysISO } from "@/lib/format";
 import {
   createEditHistory,
   HISTORY_COMMIT_MS,
@@ -40,10 +43,10 @@ import { chargesTax } from "@/lib/invoice/doc-type";
 import { saveInvoice, type SaveMode } from "@/lib/actions/invoice";
 import { DeleteInvoicesDialog, type DeletableInvoice } from "../delete-invoices";
 import type { EmailConfig } from "@/lib/invoice/email";
-import type { InvoiceFormValues } from "@/lib/validation/invoice";
+import type { InvoiceFormValues, LineFormValues } from "@/lib/validation/invoice";
 import type { SellerSnapshot } from "@/lib/invoice/types";
 import type { ClientRow, InvoiceStatus, ItemRow } from "@/types/database";
-import { stateLabel } from "@/lib/india/states";
+import { EXPORT_STATE_CODE, stateLabel } from "@/lib/india/states";
 import { ProfileAvatar } from "@/components/profile/profile-avatar";
 import { isAvatarRef } from "@/lib/profile/avatar-ref";
 import { cn } from "@/lib/utils";
@@ -435,6 +438,104 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
     [setValue],
   );
 
+  // ─── Voice commands (experimental) ─────────────────────────────────────────
+  const activeLine = useRef(-1);
+  useEffect(() => {
+    const onFocus = (e: FocusEvent) => {
+      const m = /^line-(\d+)-/.exec((e.target as HTMLElement | null)?.id ?? "");
+      if (m) activeLine.current = Number(m[1]);
+    };
+    document.addEventListener("focusin", onFocus);
+    return () => document.removeEventListener("focusin", onFocus);
+  }, []);
+
+  useVoiceContext(() => ({
+    activeIndex: activeLine.current,
+    savedClients: clients.map((c) => c.name),
+    items: (getValues("lines") as LineFormValues[]).map((l, index) => ({ index, name: l.name ?? "", qty: l.quantity ?? "", rate: l.rate ?? "" })),
+  }));
+
+  useVoiceActions((action) => {
+    switch (action.type) {
+      case "add_items": {
+        const r = applyAddItems(getValues("lines") as LineFormValues[], action.names, () => emptyLine(canTax ? defaultGst : 0));
+        setValue("lines", r.lines, { shouldDirty: true });
+        activeLine.current = r.lastIndex;
+        return `Added ${action.names.length} item${action.names.length === 1 ? "" : "s"}`;
+      }
+      case "set_rate":
+      case "set_quantity": {
+        const lines = getValues("lines") as LineFormValues[];
+        const i = action.index ?? pickTargetLine(lines, activeLine.current);
+        if (i < 0 || i >= lines.length) return action.index == null ? "No line item" : `No item ${action.index + 1}`;
+        const isRate = action.type === "set_rate";
+        setValue(`lines.${i}.${isRate ? "rate" : "quantity"}`, toInputNumber(isRate ? action.rate : action.quantity), { shouldDirty: true });
+        return isRate ? `Rate ${toInputNumber(action.rate)}` : `Quantity ${toInputNumber(action.quantity)}`;
+      }
+      case "delete_item": {
+        const lines = getValues("lines") as LineFormValues[];
+        const i = action.index === -1 ? lines.length - 1 : action.index;
+        if (i < 0 || i >= lines.length) return `No item ${i + 1}`;
+        const rest = lines.filter((_, n) => n !== i);
+        setValue("lines", rest.length ? rest : [emptyLine(canTax ? defaultGst : 0)], { shouldDirty: true });
+        activeLine.current = -1;
+        return `Deleted item ${i + 1}`;
+      }
+      case "set_client": {
+        if (action.custom) {
+          setValue("buyer.name", action.name, { shouldDirty: true });
+          setValue("client_id", null, { shouldDirty: true });
+          return `Client name: ${action.name}`;
+        }
+        const c = matchClient(clients, action.name);
+        const b = c ? buyerFormFromClient(c) : { ...buyerFormFromClient(null), name: action.name };
+        setValue("buyer", b, { shouldDirty: true });
+        setValue("client_id", c?.id ?? null, { shouldDirty: true });
+        onClientState(b.client_type === "overseas" ? EXPORT_STATE_CODE : (b.state_code ?? ""));
+        return `Client ${b.name}`;
+      }
+      case "save":
+        void save("save");
+        return "Saving";
+      case "download":
+        void download();
+        return "Downloading PDF";
+      case "undo":
+        undo();
+        return "Undo";
+      case "redo":
+        redo();
+        return "Redo";
+      case "set_template": {
+        setValue("template_id", action.id, { shouldDirty: true, shouldTouch: true });
+        return `Template ${getTemplate(action.id).name}`;
+      }
+      case "set_due": {
+        const issue = getValues("issue_date");
+        if (!issue) return "Set an issue date first";
+        setValue("due_date", addDaysISO(issue, action.days), { shouldDirty: true });
+        return action.days === 0 ? "Due on receipt" : `Due in ${action.days} days`;
+      }
+      case "set_field": {
+        if (action.field === "state") {
+          const code = findStateCode(action.value);
+          if (!code) return `Unknown state ${action.value}`;
+          setValue("buyer.state_code", code, { shouldDirty: true });
+          onClientState(code);
+          return `State ${stateLabel(code)}`;
+        }
+        setValue(`buyer.${BUYER_FIELD[action.field]}`, action.value, { shouldDirty: true });
+        return `${action.field.replace("_", " ")} ${action.value}`;
+      }      case "toggle_proforma": {
+        const cur = Boolean(getValues("is_proforma"));
+        const next = action.value ?? !cur;
+        setValue("is_proforma", next, { shouldDirty: true });
+        if (next) setValue("template_id", "proforma-corporate", { shouldDirty: true });
+        else if (getValues("template_id") === "proforma-corporate") setValue("template_id", "default", { shouldDirty: true });
+        return next ? "Proforma on" : "Proforma off";
+      }
+    }
+  });
   /** Email: save first (marks a draft as sent), then hand the saved invoice over. */
   const prepareEmail = useCallback(async () => {
     if (!(await save("send"))) return null;
@@ -471,6 +572,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
       />
       <Menu
         triggerLabel="More actions"
+        voiceLabel="More actions, three-dot menu left of Download"
         triggerClassName={buttonVariants({ variant: "ghost", size: "icon" })}
         trigger={<MoreHorizontal aria-hidden />}
       >
@@ -520,7 +622,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
       <div className="lg:grid lg:grid-cols-[45fr_55fr] lg:items-stretch">
         {/* ── Form column ── */}
         <div className={cn("min-w-0 bg-bg pb-12 lg:min-h-dvh lg:flex lg:flex-col lg:justify-between", view === "preview" && "hidden lg:block")}>
-          <div className="glass sticky top-0 z-20 border-x-0 border-t-0 px-4 py-3 md:px-6">
+          <div className="glass sticky top-0 z-20 border-x-0 border-t-0 px-4 pt-11 pb-3 md:px-6">
             <div className="flex items-center gap-3">
               <Link href={id ? `/invoices/${id}` : "/invoices"} className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "press")} aria-label={id ? "Back to invoice" : "Back to invoices"}>
                 <ArrowLeft aria-hidden />
@@ -551,7 +653,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
             </div>
             {/* Only mounted while open: a collapsed copy would still stretch the page under the sticky bar. */}
             {templatesOpen && (
-              <div className="rise-in mt-3 max-h-[55vh] overflow-y-auto" data-lenis-prevent>
+              <div className="rise-in mt-3 max-h-[55vh] overflow-y-auto" data-lenis-prevent data-voice-scroll>
                 <TemplateSelector />
               </div>
             )}
@@ -750,7 +852,7 @@ export function InvoiceEditor({ initial, seller: initialSeller, profileSeller, s
           className={cn("min-w-0 bg-surface-2 lg:min-h-dvh lg:border-l lg:border-border", view === "edit" && "hidden lg:block")}
         >
           <div className="lg:sticky lg:top-0">
-          <div className="sticky top-0 z-20 border-b border-border bg-bg/95 px-4 pb-3 backdrop-blur lg:hidden">{viewTabs}</div>
+          <div className="sticky top-0 z-20 border-b border-border bg-bg/95 px-4 pt-11 pb-3 backdrop-blur lg:hidden">{viewTabs}</div>
           <div className="px-4 pt-4 pb-32 md:px-8 lg:pt-8 lg:pb-12">
             <p className="sr-only" aria-live="polite">
               Preview total {model.totals.find((t) => t.rule)?.value}
@@ -833,7 +935,18 @@ function TemplatePills({ open, onToggleAll }: { open: boolean; onToggleAll: () =
           {otherName}
         </span>
       )}
-      <button type="button" aria-expanded={open} className={pill(open)} onClick={onToggleAll}>
+      <button
+        type="button"
+        aria-expanded={open}
+        className={pill(open)}
+        data-voice-kind="section_panel"
+        data-voice-panel="templates"
+        data-voice-label="All templates"
+        onClick={(e) => {
+          e.currentTarget.dataset.openedAt = String(Date.now());
+          onToggleAll();
+        }}
+      >
         <LayoutTemplate className="size-3.5 stroke-[1.75]" aria-hidden /> All templates
       </button>
       <span aria-hidden className="mx-1 h-5 w-px bg-border" />

@@ -14,13 +14,16 @@ export type ChipPanel = { id: string; label: string; hint?: string; content: Rea
 export function ChipPanels({ panels, defaultOpen = [] }: { panels: ChipPanel[]; defaultOpen?: string[] }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set(defaultOpen));
   const base = useId();
-  const toggle = (id: string) =>
+  const [openedAt, setOpenedAt] = useState<Record<string, number>>({});
+  const toggle = (id: string) => {
+    setOpenedAt((m) => ({ ...m, [id]: Date.now() }));
     setOpen((s) => {
       const n = new Set(s);
       if (n.has(id)) n.delete(id);
       else n.add(id);
       return n;
     });
+  };
 
   return (
     <div className="flex flex-col gap-3" data-name="editor-more-options">
@@ -33,6 +36,10 @@ export function ChipPanels({ panels, defaultOpen = [] }: { panels: ChipPanel[]; 
               type="button"
               aria-expanded={on}
               aria-controls={`${base}-${p.id}`}
+              data-voice-kind="section_panel"
+              data-voice-panel={p.id}
+              data-voice-label={p.label}
+              data-opened-at={openedAt[p.id]}
               onClick={() => toggle(p.id)}
               className={cn(
                 "press inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-[background-color,border-color,color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",

@@ -1,15 +1,16 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AlertTriangle, CheckCircle2, Clock, FileText, Plus, UserPlus } from "lucide-react";
+import { AlertTriangle, Bell, CheckCircle2, Clock, FileText, Plus, UserPlus } from "lucide-react";
 import { getProfile, getUser } from "@/lib/auth/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { DashboardSkeleton } from "@/components/shell/skeletons";
 import { StatusPill } from "@/components/invoice/status-pill";
 import { MonthlyChart } from "./monthly-chart";
+import { CountUpMoney } from "@/components/motion/count-up";
 import { financialYear, financialYearRange } from "@/lib/invoice/numbering";
 import { isOverdue } from "@/lib/invoice/overdue";
-import { formatDate, formatMoney, todayISO } from "@/lib/format";
+import { addDaysISO, formatDate, formatMoney, todayISO } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Dashboard" };
@@ -25,7 +26,7 @@ const TONES = {
 /** Frosted-glass metric card with an Apple-style tinted icon squircle. */
 function MetricCard({
   label,
-  value,
+  paise,
   hint,
   icon: Icon,
   tone,
@@ -34,7 +35,7 @@ function MetricCard({
   danger,
 }: {
   label: string;
-  value: string;
+  paise: number;
   hint?: string;
   icon: typeof CheckCircle2;
   tone: keyof typeof TONES;
@@ -53,7 +54,7 @@ function MetricCard({
         </span>
         <p className="text-sm font-medium text-ink-2">{label}</p>
       </div>
-      <p className={cn("tnum mt-4 font-heading text-[1.625rem] leading-none font-semibold tracking-[-0.02em]", danger && "text-danger")}>{value}</p>
+      <p className={cn("tnum mt-4 font-heading text-[1.625rem] leading-none font-semibold tracking-[-0.02em]", danger && "text-danger")}><CountUpMoney paise={paise} /></p>
       {progress !== undefined && (
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/[0.08]" role="img" aria-label={`${Math.round(progress)}% collected`}>
           <div className="h-full rounded-full bg-gradient-to-r from-[#1D7A57] to-[#14533C]" style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} />
@@ -80,7 +81,7 @@ async function DashboardData({ supabase, today }: { supabase: Awaited<ReturnType
       .gte("issue_date", start)
       .lte("issue_date", end)
       .not("status", "in", "(draft,cancelled)"),
-    supabase.from("invoices").select("total_paise, tds_paise, amount_paid_paise, due_date, status").in("status", ["sent", "partially_paid"]),
+    supabase.from("invoices").select("id, invoice_number, buyer, total_paise, tds_paise, amount_paid_paise, due_date, status").in("status", ["sent", "partially_paid"]),
     supabase.from("payments").select("amount_paise").gte("paid_on", start).lte("paid_on", end),
     supabase
       .from("invoices")
@@ -97,6 +98,13 @@ async function DashboardData({ supabase, today }: { supabase: Awaited<ReturnType
   const outstanding = (open ?? []).reduce((a, i) => a + balance(i), 0);
   const overdue = (open ?? []).filter((i) => isOverdue(i.status, i.due_date, today));
   const overdueAmount = overdue.reduce((a, i) => a + balance(i), 0);
+
+  const weekEnd = addDaysISO(today, 7);
+  const dueSoon = (open ?? [])
+    .filter((i) => i.due_date && i.due_date >= today && i.due_date <= weekEnd)
+    .sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)));
+  const dueSoonAmount = dueSoon.reduce((a, i) => a + balance(i), 0);
+  const nextDue = dueSoon[0];
 
   const months = MONTHS.map((label) => ({ label, paise: 0 }));
   for (const i of inr) {
@@ -124,7 +132,7 @@ async function DashboardData({ supabase, today }: { supabase: Awaited<ReturnType
                     {inr.length} invoice{inr.length === 1 ? "" : "s"}
                   </span>
                 </div>
-                <p className="tnum mt-4 font-heading text-[2.75rem] leading-none font-semibold tracking-[-0.035em] sm:text-[3.25rem]">{formatMoney(invoiced)}</p>
+                <p className="tnum mt-4 font-heading text-[2.75rem] leading-none font-semibold tracking-[-0.035em] sm:text-[3.25rem]"><CountUpMoney paise={invoiced} /></p>
                 <p className="mt-3 text-sm text-white/60">Financial year {fy}</p>
                 <div className="mt-auto flex flex-wrap gap-2 pt-8">
                   <Link href="/invoices/new" className="press inline-flex h-11 items-center gap-2 rounded-full bg-[#DDFB4B] px-5 text-sm font-semibold text-[#0D231C] hover:bg-[#e6fc72]">
@@ -138,26 +146,52 @@ async function DashboardData({ supabase, today }: { supabase: Awaited<ReturnType
             </div>
             <MetricCard
               label="Received"
-              value={formatMoney(received)}
+              paise={received}
               icon={CheckCircle2}
               tone="emerald"
               i={1}
               progress={invoiced > 0 ? (received / invoiced) * 100 : 0}
               hint={invoiced > 0 ? `${Math.round((received / invoiced) * 100)}% of invoiced collected` : undefined}
             />
-            <MetricCard label="Outstanding" value={formatMoney(outstanding)} icon={Clock} tone="amber" i={2} hint={`${(open ?? []).length} open`} />
-            <div className="md:col-span-2 xl:col-span-2">
-              <MetricCard
-                label="Overdue"
-                value={formatMoney(overdueAmount)}
-                icon={AlertTriangle}
-                tone="rose"
-                i={3}
-                danger={overdue.length > 0}
-                hint={overdue.length ? `${overdue.length} invoice${overdue.length === 1 ? "" : "s"} past due` : "Nothing overdue"}
-              />
-            </div>
-          </section>
+            <MetricCard label="Outstanding" paise={outstanding} icon={Clock} tone="amber" i={2} hint={`${(open ?? []).length} open`} />
+            <MetricCard
+              label="Overdue"
+              paise={overdueAmount}
+              icon={AlertTriangle}
+              tone="rose"
+              i={3}
+              danger={overdue.length > 0}
+              hint={overdue.length ? `${overdue.length} invoice${overdue.length === 1 ? "" : "s"} past due` : "Nothing overdue"}
+            />
+            <div
+              className="rise-in lift flex flex-col rounded-2xl border border-white/90 bg-white/80 p-5 shadow-[0_4px_24px_rgba(15,23,42,0.04)] backdrop-blur-xl dark:border-white/[0.06] dark:bg-surface/80"
+              style={{ ["--i" as string]: 4 }}
+            >
+              <div className="flex items-center gap-3">
+                <span className={cn("grid size-9 place-items-center rounded-[11px]", TONES.amber)}>
+                  <Bell className="size-[18px] stroke-[1.9]" aria-hidden />
+                </span>
+                <p className="text-sm font-medium text-ink-2">Due soon</p>
+              </div>
+              {nextDue ? (
+                <>
+                  <p className="tnum mt-4 font-heading text-[1.625rem] leading-none font-semibold tracking-[-0.02em]">
+                    <CountUpMoney paise={dueSoonAmount} />
+                  </p>
+                  <p className="mt-2 truncate text-caption">
+                    {((nextDue.buyer as { name?: string } | null)?.name ?? "") || "—"} · {nextDue.invoice_number} · due {formatDate(nextDue.due_date)}
+                  </p>
+                  <Link href={`/invoices/${nextDue.id}`} className="mt-1 text-sm font-medium text-accent hover:underline">
+                    View
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <p className="mt-4 font-heading text-[1.625rem] leading-none font-semibold tracking-[-0.02em]">All caught up</p>
+                  <p className="mt-2 text-caption">Nothing due this week</p>
+                </>
+              )}
+            </div>          </section>
 
           <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
             <section
@@ -194,9 +228,10 @@ async function DashboardData({ supabase, today }: { supabase: Awaited<ReturnType
                 {(recent ?? []).map((r, n) => {
                   const client = (r.buyer as { name?: string } | null)?.name || "—";
                   return (
-                    <li key={r.id} className="rise-in" style={{ ["--i" as string]: 6 + n }}>
+                    <li key={r.id} data-voice-row={r.invoice_number} className="rise-in" style={{ ["--i" as string]: 6 + n }}>
                       <Link
                         href={`/invoices/${r.id}`}
+                        data-voice-row-action="open"
                         className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-accent/[0.05]"
                       >
                         <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#E8F1FF] to-[#EBF7F1] text-xs font-semibold text-[#14533C] ring-1 ring-black/[0.04] dark:from-[#1d2a3a] dark:to-[#1a2e26] dark:text-[#7fd0ad]">

@@ -4,6 +4,8 @@ import { Sidebar } from "@/components/shell/sidebar";
 import { BottomNav } from "@/components/shell/bottom-nav";
 import { LazyCommandMenu } from "@/components/shell/command-menu-lazy";
 import { SmoothScroll } from "@/components/motion/smooth-scroll";
+import { VoiceAssistant } from "@/components/voice/voice-assistant";
+import { AgentCursor } from "@/components/voice/agent-cursor";
 import { SetupNeeded } from "@/components/shell/setup-needed";
 import { MobileProfileBar } from "@/components/shell/mobile-profile-bar";
 import { profileSummaries } from "@/lib/profile/summaries";
@@ -26,6 +28,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       >
         Skip to content
       </a>
+      <VoiceAssistant />
+      <AgentCursor />
       <div className="app-canvas flex min-h-dvh">
         <Sidebar businessName={profile.business_name ?? ""} profiles={profiles} activeProfileId={activeProfile?.id ?? null} currentUserId={user.id} />
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Check } from "lucide-react";
 import { saveProfileSection } from "@/lib/actions/profile";
 import { avatarIdFromRef, avatarRef, isAvatarRef } from "@/lib/profile/avatar-ref";
+import { avatarName } from "@/lib/profile/avatar-looks";
 import { cn } from "@/lib/utils";
 import { BrandingUpload } from "./branding-upload";
 import { PRESET_AVATARS, PresetAvatar, defaultAvatarId, isPresetAvatarId } from "./preset-avatars";
@@ -40,7 +41,7 @@ export function LogoField({ userId, path, seed }: { userId: string; path: string
         <p className="text-label text-ink-2">Choose an avatar</p>
         <p className="text-caption">Shown in the sidebar, your profile list and the invoice editor. Invoice PDFs only print an uploaded logo.</p>
         <div role="radiogroup" aria-label="Choose an avatar" className="mt-3 grid grid-cols-6 gap-2 sm:max-w-md">
-          {PRESET_AVATARS.map((a) => {
+          {PRESET_AVATARS.map((a, i) => {
             const on = active === a.id;
             return (
               <button
@@ -48,7 +49,9 @@ export function LogoField({ userId, path, seed }: { userId: string; path: string
                 type="button"
                 role="radio"
                 aria-checked={on}
-                aria-label={a.label}
+                aria-label={avatarName(i)}
+                data-voice-label={avatarName(i)}
+                data-voice-avatar={a.id}
                 title={a.label}
                 disabled={pending}
                 onClick={() => pick(a.id)}

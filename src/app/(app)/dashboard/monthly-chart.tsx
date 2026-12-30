@@ -25,13 +25,14 @@ export function MonthlyChart({ months, emptyCaption }: { months: { label: string
               className="relative flex h-full items-end justify-center"
               onMouseEnter={() => setActive(i)}
               onMouseLeave={() => setActive(null)}
+              onClick={() => setActive(i)}
             >
               <div
-                className="w-full max-w-7 rounded-full bg-gradient-to-t from-[#14533C] to-[#2E9B72] transition-[height,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                style={{ height: m.paise > 0 ? `max(${(m.paise / max) * 100}%, 8px)` : "4px", opacity: m.paise === 0 ? 0.18 : active === null || active === i ? 1 : 0.45 }}
+                className="bar-rise w-full max-w-7 rounded-full bg-gradient-to-t from-[#14533C] to-[#2E9B72] transition-[height,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{ height: m.paise > 0 ? `max(${(m.paise / max) * 100}%, 8px)` : "4px", opacity: m.paise === 0 ? 0.18 : active === null || active === i ? 1 : 0.45, animationDelay: `${i * 35}ms` }}
               />
               {(active === i || (active === null && i === peak && m.paise > 0)) && (
-                <div className={`pointer-events-none absolute bottom-full z-10 mb-2 rounded-lg border border-white/80 bg-white/75 px-2.5 py-1.5 text-xs whitespace-nowrap shadow-[0_8px_24px_rgba(15,23,42,0.12)] backdrop-blur-xl dark:border-white/10 dark:bg-surface/80 ${i < 2 ? "left-0" : i > 9 ? "right-0" : "left-1/2 -translate-x-1/2"}`}>
+                <div className={`pointer-events-none absolute bottom-full z-10 mb-2 rounded-lg border border-black/[0.06] bg-white px-2.5 py-1.5 text-xs whitespace-nowrap shadow-[0_8px_24px_rgba(15,23,42,0.12)] dark:border-white/10 dark:bg-surface ${i < 2 ? "left-0" : i > 9 ? "right-0" : "left-1/2 -translate-x-1/2"}`}>
                   <span className="text-ink-3">{m.label} </span>
                   <span className="tnum font-medium text-ink">{formatMoney(m.paise)}</span>
                 </div>

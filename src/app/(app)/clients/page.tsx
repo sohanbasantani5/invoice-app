@@ -5,6 +5,7 @@ import { getUser } from "@/lib/auth/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { EmptyState } from "@/components/shell/empty-state";
 import { AddClientButton } from "./add-client";
+import { Rise, Stagger } from "@/components/motion/primitives";
 import { formatMoney } from "@/lib/format";
 import { stateName } from "@/lib/india/states";
 
@@ -33,12 +34,12 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clients"
       {(clients ?? []).length === 0 ? (
         <EmptyState icon={Users} text="No clients yet. They're saved automatically when you create an invoice, or add one now." action={<AddClientButton label="Add your first client" />} />
       ) : (
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <Stagger as="ul" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {(clients ?? []).map((c) => {
             const b = billed.get(c.id);
             return (
-              <li key={c.id}>
-                <Link href={`/clients/${c.id}`} className="flex h-full flex-col gap-1 rounded-xl border border-border bg-surface p-4 hover:border-border-strong">
+              <Rise as="li" key={c.id}>
+                <Link href={`/clients/${c.id}`} className="lift flex h-full flex-col gap-1 rounded-[20px] border border-border bg-surface p-4 hover:border-border-strong">
                   <span className="truncate font-medium">{c.name}</span>
                   <span className="truncate text-sm text-ink-3">
                     {[c.city, c.state_code ? stateName(c.state_code) : c.country !== "India" ? c.country : null].filter(Boolean).join(", ") || "No address"}
@@ -48,10 +49,10 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clients"
                     {b ? `${formatMoney(b.paise)} billed · ${b.count} invoice${b.count === 1 ? "" : "s"}` : "Not billed yet"}
                   </span>
                 </Link>
-              </li>
+              </Rise>
             );
           })}
-        </ul>
+        </Stagger>
       )}
     </div>
   );

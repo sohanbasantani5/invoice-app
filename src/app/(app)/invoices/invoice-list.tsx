@@ -14,6 +14,7 @@ import dynamic from "next/dynamic";
 import type { DeletableInvoice } from "@/components/invoice/delete-invoices";
 import { changeStatus } from "@/lib/actions/invoice";
 import { booted } from "@/components/motion/boot";
+import { rowV } from "@/components/motion/primitives";
 import { effectiveStatus } from "@/lib/invoice/status";
 import { tdsState, TDS_SHORT_LABELS, type TdsState } from "@/lib/invoice/tds";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -65,10 +66,14 @@ const PayDialog = dynamic(() => import("@/components/invoice/pay-dialog").then((
 const QuickPreviewDialog = dynamic(() => import("@/components/invoice/quick-preview-dialog").then((m) => m.QuickPreviewDialog));
 
 /** Stagger 30ms when rows first mount, max 8 rows; refetches keep mounted rows still (02 §8). */
+// Rows slide in one after another (not on the very first page load, which stays as the server drew it).
 const firstLoad = (i: number) =>
-  i >= 8 || !booted()
-    ? {}
-    : { initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 }, transition: { delay: i * 0.03, duration: 0.32, ease: [0.22, 1, 0.36, 1] as const } };
+  ({
+    variants: rowV,
+    initial: booted() ? "hidden" : false,
+    animate: "show",
+    transition: { delay: Math.min(i, 12) * 0.03, duration: 0.3 },
+  }) as const;
 
 /** Drafts open straight in the editor; everything else opens the read-only view. */
 const openHref = (inv: ListInvoice) => (inv.status === "draft" ? `/invoices/${inv.id}/edit` : `/invoices/${inv.id}`);
@@ -147,6 +152,8 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
 
   const actions = (inv: ListInvoice) => (
     <Menu
+      rowAction="more"
+      voiceLabel={`More options (three dots) for ${inv.number}`}
       triggerLabel={`Actions for ${inv.number}`}
       triggerClassName={buttonVariants({ variant: "ghost", size: "icon-sm" })}
       trigger={<MoreHorizontal aria-hidden />}
@@ -241,22 +248,22 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
                 const state = tdsState(inv.tdsPaise, inv.status);
                 const overdue = effectiveStatus(inv.status, inv.dueDate) === "overdue";
                 return (
-                  <m.tr key={inv.id} {...firstLoad(i)} className={`border-t border-border hover:bg-surface-2/60 ${selected.has(inv.id) ? "bg-accent-soft/50" : ""}`}>
-                    <td className="w-10 py-3 pl-4">{checkbox(inv)}</td>
+                  <m.tr key={inv.id} {...firstLoad(i)} data-voice-row={inv.number} data-voice-client={inv.client} whileHover={{ x: 2 }} className={`border-t border-border hover:bg-surface-2/60 ${selected.has(inv.id) ? "bg-accent-soft/50" : ""}`}>
+                    <td className="w-10 py-3 pl-4" data-voice-skip>{checkbox(inv)}</td>
                     <td className="px-3 py-3 font-mono text-[0.8125rem] whitespace-nowrap">
-                      <Link href={openHref(inv)} className="hover:text-accent hover:underline">
+                      <Link href={openHref(inv)} data-voice-row-action="open" data-voice-label={`${i === 0 ? "Latest invoice, " : ""}row ${i + 1}: open ${inv.number}, ${inv.client}`} className="hover:text-accent hover:underline">
                         {inv.number}
                       </Link>
                     </td>
                     <td className="max-w-52 truncate px-3 py-3">
-                      <Link href={openHref(inv)} className="hover:text-accent">
+                      <Link href={openHref(inv)} data-voice-skip className="hover:text-accent">
                         {inv.client}
                       </Link>
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap text-ink-2">
                       {formatDate(inv.issueDate)}
                       {inv.dueDate && (
-                        <span className={cn("block text-[11px]", overdue ? "text-danger" : "text-ink-3")}>Due {formatDate(inv.dueDate)}</span>
+                        <span className={cn("block text-[11px]", overdue ? "font-medium text-[#b91c1c] dark:text-[#fca5a5]" : "text-ink-3")}>Due {formatDate(inv.dueDate)}</span>
                       )}
                     </td>
                     <td className="px-3 py-3">
@@ -289,12 +296,14 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
                           onClick={() => setPreviewing(inv)}
                           className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
                           aria-label="Preview invoice"
+                          data-voice-row-action="view"
+                          data-voice-label={`View (eye) ${inv.number}, row ${i + 1}`}
                           title="Preview invoice"
                         >
                           <Eye aria-hidden />
                         </button>
                         {inv.status !== "cancelled" && (
-                          <Link href={`/invoices/${inv.id}/edit`} className={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label={`Edit ${inv.number}`} title="Edit">
+                          <Link href={`/invoices/${inv.id}/edit`} className={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label={`Edit ${inv.number}`} data-voice-row-action="edit" data-voice-label={`Edit (pencil) ${inv.number}, row ${i + 1}`} title="Edit">
                             <Pencil aria-hidden />
                           </Link>
                         )}
@@ -315,10 +324,10 @@ export function InvoiceList({ invoices }: { invoices: ListInvoice[] }) {
           const state = tdsState(inv.tdsPaise, inv.status);
           const overdue = effectiveStatus(inv.status, inv.dueDate) === "overdue";
           return (
-            <m.li key={inv.id} {...firstLoad(i)} className="rounded-xl border border-border bg-surface p-3">
+            <m.li key={inv.id} {...firstLoad(i)} data-voice-row={inv.number} data-voice-client={inv.client} className="lift rounded-xl border border-border bg-surface p-3">
               <div className="flex items-start gap-2">
                 <div className="pt-1">{checkbox(inv)}</div>
-                <Link href={openHref(inv)} className="min-w-0 flex-1">
+                <Link href={openHref(inv)} data-voice-row-action="open" className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate font-medium">{inv.client}</span>
                     <span className="tnum shrink-0 font-medium">{formatMoney(inv.totalPaise, inv.currency)}</span>

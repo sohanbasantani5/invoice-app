@@ -8,6 +8,8 @@ export function Menu({
   trigger,
   triggerLabel,
   triggerClassName,
+  voiceLabel,
+  rowAction,
   children,
   side = "bottom",
   align = "end",
@@ -15,13 +17,16 @@ export function Menu({
   trigger: React.ReactNode;
   triggerLabel: string;
   triggerClassName?: string;
+  /** Longer description for the voice assistant. */
+  voiceLabel?: string;
+  rowAction?: string;
   children: React.ReactNode;
   side?: "top" | "bottom";
   align?: "start" | "end";
 }) {
   return (
     <M.Root>
-      <M.Trigger aria-label={triggerLabel} className={triggerClassName}>
+      <M.Trigger aria-label={triggerLabel} data-voice-label={voiceLabel} data-voice-row-action={rowAction} className={triggerClassName}>
         {trigger}
       </M.Trigger>
       <M.Portal>

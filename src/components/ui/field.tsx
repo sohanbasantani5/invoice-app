@@ -101,8 +101,9 @@ export function Switch({
       </span>
       <span className="relative mt-0.5 inline-flex shrink-0">
         <input type="checkbox" role="switch" className="peer sr-only" {...props} />
-        <span className="h-5 w-9 rounded-full bg-border-strong transition-colors duration-150 peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent" />
-        <span className="absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-sm transition-transform duration-150 peer-checked:translate-x-4" />
+        <span className="h-5 w-9 rounded-full bg-border-strong transition-colors duration-300 motion-reduce:transition-none peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent" />
+        {/* Overshooting curve gives the knob a spring; it stretches a little while pressed. */}
+        <span className="absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-[translate,width] duration-[400ms] ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none peer-checked:translate-x-4 peer-active:w-5 peer-checked:peer-active:translate-x-3" />
       </span>
     </label>
   );

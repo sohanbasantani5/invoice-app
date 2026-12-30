@@ -3,6 +3,7 @@
 import { useFormContext, useWatch } from "react-hook-form";
 import { Check } from "lucide-react";
 import { TEMPLATES } from "../templates/registry";
+import { templateLabel } from "@/lib/voice/template-tags";
 import { cn } from "@/lib/utils";
 import type { InvoiceFormValues } from "@/lib/validation/invoice";
 
@@ -148,6 +149,9 @@ export function TemplateSelector() {
           <button
             key={t.id}
             type="button"
+            data-voice-kind="template"
+            data-voice-template={t.id}
+            data-voice-label={templateLabel(t.id)}
             onClick={() => setValue("template_id", t.id, { shouldDirty: true, shouldTouch: true })}
             className={cn(
               "group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border text-left transition-all hover:border-ink-2",
